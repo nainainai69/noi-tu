@@ -1,0 +1,2478 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nối Từ Tiếng Việt Ca A - Kèm Từ Điển</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background: linear-gradient(135deg, #f0f9ff 0%, #f8fafc 50%, #eef2ff 100%);
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    @keyframes popIn {
+      0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-pop {
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast Notification -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[92%] max-w-md pointer-events-none"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-white/85 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 cursor-pointer" id="btn-home-logo">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-500 text-white flex items-center justify-center font-black text-xl shadow-md shadow-indigo-200">
+          N
+        </div>
+        <div>
+          <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-slate-900 leading-tight">Nối Từ Tiếng Việt Ca A</h1>
+          <p class="text-[11px] font-medium text-slate-500">Chuẩn từ điển • Không Tính từ • Không lặp từ</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="btn-open-ai" class="px-2.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-xs sm:text-sm transition flex items-center gap-1 border border-indigo-200/70">
+          <span>⚙️ API AI</span>
+          <span id="ai-status-dot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+        </button>
+        <button id="btn-open-dict" class="px-2.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-semibold text-xs sm:text-sm transition flex items-center gap-1 border border-sky-200/70">
+          <span>📖 Tra từ</span>
+        </button>
+        <button id="btn-toggle-sound" class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="Bật/Tắt âm thanh">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <span id="conn-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200/70">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> Sẵn sàng
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 py-5 flex flex-col">
+
+    <!-- ==================== VIEW 1: LOBBY / HOME ==================== -->
+    <section id="view-lobby" class="animate-pop flex-1 flex flex-col gap-5">
+      <!-- Player Profile Card -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3 flex-1">
+          <div id="player-avatar-preview" class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-700 font-black text-xl flex items-center justify-center shrink-0">
+            B
+          </div>
+          <div class="flex-1">
+            <label for="input-player-name" class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Tên hiển thị của bạn</label>
+            <input id="input-player-name" type="text" maxlength="18" placeholder="Nhập tên của bạn..." class="w-full px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:outline-none font-semibold text-slate-800 text-sm sm:text-base transition" />
+          </div>
+        </div>
+        <div class="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+          <span class="text-xs font-medium text-slate-500">Kho từ chuẩn: <strong id="dict-count-label" class="text-indigo-600">0 từ</strong></span>
+        </div>
+      </div>
+
+      <!-- Game Mode Cards Grid -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Solo Mode Card -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4 hover:border-indigo-300 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">🤖 Đấu với Máy / Tự luyện</span>
+              <span class="text-xs font-semibold text-slate-400">1 Người</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-slate-900 mb-1">Chơi Đơn & Đấu Bot AI</h2>
+            <p class="text-sm text-slate-500 mb-4">Nối từ tiếng Việt chuẩn 2 tiếng (chỉ dùng Danh từ / Động từ, cấm Tính từ & không lặp từ).</p>
+
+            <div class="space-y-3 bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-600">Chế độ:</label>
+                <select id="solo-submode" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                  <option value="bot">Đấu với Bot AI</option>
+                  <option value="endless">Tự luyện kỷ lục</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-600">Độ khó Bot:</label>
+                <select id="solo-difficulty" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                  <option value="easy">Dễ (Suy nghĩ chậm)</option>
+                  <option value="medium" selected>Trung bình (Cân bằng)</option>
+                  <option value="hard">Khó (Bậc thầy từ vựng)</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-600">Thời gian mỗi lượt:</label>
+                <select id="solo-timer-setting" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                  <option value="15">15 giây</option>
+                  <option value="20" selected>20 giây</option>
+                  <option value="30">30 giây</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-start-solo" class="w-full py-3.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-sky-500 hover:from-indigo-700 hover:to-sky-600 text-white font-bold text-sm sm:text-base shadow-md shadow-indigo-200 active:scale-[0.99] transition">
+            🚀 Bắt đầu chơi Solo
+          </button>
+        </div>
+
+        <!-- Multiplayer Mode Card -->
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4 hover:border-emerald-300 transition">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">🌐 Phòng Online (2–20 người)</span>
+              <span class="text-xs font-semibold text-emerald-600">MQTT + P2P</span>
+            </div>
+            <h2 class="text-xl font-extrabold text-slate-900 mb-1">Chơi Cùng Bạn Bè</h2>
+            <p class="text-sm text-slate-500 mb-4">Tạo phòng và chia sẻ mã 4 ký tự hoặc link GitHub để mời bạn bè cùng thi đấu trực tuyến.</p>
+
+            <!-- Create Room Settings -->
+            <div class="space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-100 mb-3">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-600">Luật chơi phòng:</label>
+                <select id="multi-mode-setting" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                  <option value="turn">Theo lượt (Sinh tồn)</option>
+                  <option value="speed">Tranh nhanh (Tích điểm)</option>
+                </select>
+              </div>
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-bold text-slate-600">Thời gian / lượt:</label>
+                <select id="multi-timer-setting" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-bold text-slate-700 focus:outline-none">
+                  <option value="15">15 giây</option>
+                  <option value="20" selected>20 giây</option>
+                  <option value="30">30 giây</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <button id="btn-create-room" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-100 active:scale-[0.99] transition">
+              + Tạo phòng mới
+            </button>
+            <div class="flex gap-2">
+              <input id="input-room-code" type="text" maxlength="6" placeholder="MÃ 4 KÝ TỰ" class="w-36 px-3 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-emerald-500 focus:bg-white focus:outline-none font-extrabold text-center uppercase tracking-widest text-slate-800 text-sm" />
+              <button id="btn-join-room" class="flex-1 py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm active:scale-[0.99] transition">
+                Vào phòng
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rules Summary Box -->
+      <div class="bg-white/75 rounded-2xl p-4 border border-slate-200/70 text-xs sm:text-sm text-slate-600 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="text-base">📜</span>
+          <span><strong>Luật chuẩn:</strong> Từ ghép 2 tiếng • Cấm <strong>Tính từ</strong> • Không lặp lại từ đã dùng • Hết giờ tự đổi từ mới.</span>
+        </div>
+        <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+          <input id="toggle-open-dict" type="checkbox" checked class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+          <span class="font-semibold text-slate-700">Mở rộng Wiktionary & AI</span>
+        </label>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: MULTIPLAYER WAITING ROOM ==================== -->
+    <section id="view-room-lobby" class="hidden animate-pop flex-1 flex flex-col gap-4">
+      <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200/80">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+          <div>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">Phòng Chờ Trực Tuyến</span>
+            <div class="flex items-center gap-2.5 mt-1">
+              <h2 id="room-code-display" class="text-3xl font-black tracking-widest text-slate-900">----</h2>
+              <button id="btn-copy-room" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold transition">
+                📨 Copy lời mời
+              </button>
+            </div>
+          </div>
+          <div class="text-right">
+            <span id="room-mode-badge" class="inline-block px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold mb-1">Theo lượt</span>
+            <p class="text-xs text-slate-500">Số người: <strong id="room-player-count">1</strong>/20</p>
+          </div>
+        </div>
+
+        <!-- Players List -->
+        <div class="my-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2.5">Danh sách người chơi trong phòng</h3>
+          <div id="room-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+
+        <!-- Host vs Guest Controls -->
+        <div class="pt-3 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+          <p id="room-wait-hint" class="text-xs text-slate-500 font-medium">Chia sẻ mã phòng hoặc link GitHub cho bạn bè để tham gia.</p>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button id="btn-leave-room" class="px-4 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+              Thoát phòng
+            </button>
+            <button id="btn-host-start-game" class="hidden flex-1 sm:flex-initial px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-200 transition">
+              ▶ Bắt đầu ván đấu
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: ACTIVE GAME ARENA ==================== -->
+    <section id="view-game" class="hidden animate-pop flex-1 flex flex-col gap-4">
+      <!-- Top Status Bar -->
+      <div class="bg-white rounded-2xl p-3.5 sm:p-4 shadow-sm border border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <button id="btn-quit-game" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-bold text-xs transition">
+            ← Thoát
+          </button>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="game-mode-title" class="font-extrabold text-sm text-slate-800">Đấu với Bot AI</span>
+              <span id="game-round-badge" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-xs">Chuỗi: 0</span>
+            </div>
+            <p id="turn-indicator-text" class="text-xs font-semibold text-emerald-600 mt-0.5">Đến lượt của bạn!</p>
+          </div>
+        </div>
+
+        <!-- Score & Lives -->
+        <div id="game-scoreboard" class="flex items-center gap-2 flex-wrap"></div>
+      </div>
+
+      <!-- Countdown Progress Bar -->
+      <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between text-xs font-bold mb-1.5">
+          <span class="text-slate-500">Thời gian còn lại (Hết giờ tự đổi từ mới)</span>
+          <span id="timer-seconds-text" class="text-indigo-600 font-extrabold">20.0s</span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div id="timer-progress-bar" class="h-full bg-gradient-to-r from-emerald-500 via-sky-500 to-indigo-600 transition-all duration-100" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <!-- Center Word Arena & Dictionary Card -->
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <!-- Current Word Card (3 cols) -->
+        <div class="lg:col-span-3 bg-white rounded-2xl p-5 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col justify-between gap-4">
+          <div class="text-center">
+            <span class="inline-block px-3 py-1 rounded-full bg-slate-100 text-slate-500 text-xs font-bold uppercase tracking-wider mb-3">
+              Từ hiện tại cần nối tiếp
+            </span>
+            <div id="current-word-display" class="flex items-center justify-center gap-2 sm:gap-3 my-2 flex-wrap">
+              <span class="px-4 py-2.5 rounded-2xl bg-slate-100 text-slate-700 text-2xl sm:text-4xl font-black tracking-tight">học</span>
+              <span class="px-4 py-2.5 rounded-2xl bg-indigo-600 text-white text-2xl sm:text-4xl font-black tracking-tight shadow-md shadow-indigo-200 ring-4 ring-indigo-100">tập</span>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-500 mt-3">
+              Nhập từ 2 tiếng bắt đầu bằng <strong id="required-syllable-hint" class="text-indigo-600 text-base uppercase">"TẬP"</strong> (không dùng Tính từ)
+            </p>
+          </div>
+
+          <!-- Word Input Form -->
+          <form id="word-submit-form" class="mt-2">
+            <div id="input-wrapper" class="flex gap-2">
+              <input id="input-word" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Gõ từ nối tiếp..." class="flex-1 px-4 py-3.5 rounded-xl bg-slate-50 border-2 border-slate-200 focus:border-indigo-500 focus:bg-white focus:outline-none font-bold text-base sm:text-lg text-slate-900 transition" />
+              <button id="btn-submit-word" type="submit" class="px-5 py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-extrabold text-sm sm:text-base shadow-md shadow-indigo-200 transition shrink-0">
+                Gửi ↵
+              </button>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mt-2.5">
+              <p id="input-error-msg" class="text-xs font-bold text-rose-600 min-h-[18px]"></p>
+              <div class="flex items-center gap-1.5 ml-auto">
+                <button type="button" id="btn-next-word" class="px-3 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold border border-sky-200/70 transition" title="Đổi sang từ mới chưa dùng khi bí từ">
+                  ⏭️ Từ mới
+                </button>
+                <button type="button" id="btn-use-hint" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 text-xs font-bold border border-amber-200/70 transition">
+                  💡 Gợi ý (<span id="hint-count-label">3</span>)
+                </button>
+                <button type="button" id="btn-pass-turn" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold transition">
+                  🏳️ Bỏ lượt
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <!-- Live Dictionary Definition Card (2 cols) -->
+        <div class="lg:col-span-2 bg-gradient-to-br from-sky-50 to-indigo-50/70 rounded-2xl p-5 border border-sky-200/80 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-xs font-extrabold uppercase tracking-wider text-sky-700 flex items-center gap-1.5">
+                📖 Giải nghĩa từ điển
+              </span>
+              <span id="dict-word-pos" class="px-2.5 py-0.5 rounded-full bg-white text-sky-700 text-[11px] font-bold shadow-xs">Danh từ</span>
+            </div>
+            <h3 id="dict-word-title" class="text-xl font-black text-slate-900 capitalize mb-1.5">Học tập</h3>
+            <p id="dict-word-meaning" class="text-sm text-slate-700 leading-relaxed mb-3">
+              Học và luyện tập để có hiểu biết, có kỹ năng.
+            </p>
+            <div id="dict-word-example-box" class="bg-white/80 rounded-xl p-3 border border-sky-100 text-xs text-slate-600 italic">
+              Ví dụ: “Tinh thần học tập suốt đời.”
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-sky-200/60 flex items-center justify-between text-[11px] text-slate-500">
+            <span id="dict-source-badge">Nguồn: Từ điển Tiếng Việt</span>
+            <span id="remaining-branches-badge" class="font-bold text-indigo-600">Còn nhiều nhánh nối</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Word Chain History -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div class="flex items-center justify-between mb-2.5">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400">Chuỗi từ đã nối (<span id="history-count">0</span> từ — không được lặp lại)</h3>
+          <span class="text-[11px] text-slate-400">Bấm vào từ để xem nghĩa</span>
+        </div>
+        <div id="word-history-list" class="flex items-center gap-2 overflow-x-auto pb-2 custom-scroll"></div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 4: GAME OVER SUMMARY ==================== -->
+    <section id="view-gameover" class="hidden animate-pop flex-1 flex items-center justify-center">
+      <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-lg border border-slate-200/80 max-w-lg w-full text-center">
+        <div id="gameover-emoji" class="text-5xl mb-3">🏆</div>
+        <h2 id="gameover-title" class="text-2xl sm:text-3xl font-black text-slate-900 mb-1">Kết thúc ván đấu!</h2>
+        <p id="gameover-subtitle" class="text-sm text-slate-500 mb-6">Bạn đã đạt chuỗi 12 từ liên tiếp.</p>
+
+        <div id="gameover-rankings" class="bg-slate-50 rounded-2xl p-4 mb-6 text-left space-y-2 border border-slate-100"></div>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <button id="btn-play-again" class="flex-1 py-3.5 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-200 transition">
+            🔄 Chơi lại ngay
+          </button>
+          <button id="btn-back-lobby" class="py-3.5 px-5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm transition">
+            Về sảnh chính
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== MODAL: GEMINI AI API SETTINGS ==================== -->
+  <div id="modal-ai" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-slate-200 animate-pop">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-extrabold text-slate-900 flex items-center gap-2">
+          <span>🤖</span> Trọng Tài & Từ Điển Gemini AI
+        </h3>
+        <button id="btn-close-ai" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+
+      <div class="mt-4 space-y-3 text-sm text-slate-600">
+        <p class="leading-relaxed">
+          Kết nối <strong>Google Gemini AI</strong> (mặc định dùng <code class="text-xs bg-slate-100 px-1.5 py-0.5 rounded">gemini-3.5-flash-lite</code>) để chấm mọi từ ghép 2 tiếng, chặn Tính từ và giải nghĩa chuẩn xác.
+        </p>
+
+        <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-xs text-indigo-900 space-y-1">
+          <p class="font-bold">🔒 Bảo mật & Dùng chung trong phòng:</p>
+          <p>Key chỉ lưu trên trình duyệt của bạn. Khi bạn làm <strong>Chủ phòng Online</strong>, AI tự động hỗ trợ tra từ & gợi ý cho cả phòng!</p>
+        </div>
+
+        <div>
+          <label for="input-gemini-key" class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1">Google Gemini API Key</label>
+          <div class="flex gap-2">
+            <input id="input-gemini-key" type="password" placeholder="Dán API Key (AIza... hoặc AQ...)" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white focus:outline-none text-sm font-mono" />
+            <button id="btn-toggle-key-vis" type="button" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">Hiện</button>
+          </div>
+        </div>
+
+        <div id="ai-test-result" class="hidden text-xs font-semibold p-2.5 rounded-xl"></div>
+
+        <div class="flex items-center gap-2 pt-2">
+          <button id="btn-save-ai-key" class="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm transition">
+            Lưu API Key
+          </button>
+          <button id="btn-test-ai-key" class="py-2.5 px-3.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 font-bold text-xs border border-sky-200 transition">
+            ⚡ Kiểm tra AI
+          </button>
+          <button id="btn-clear-ai-key" class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-bold text-xs transition">
+            Xóa
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: DICTIONARY EXPLORER ==================== -->
+  <div id="modal-dict" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-xl border border-slate-200 flex flex-col max-h-[85vh] animate-pop">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="text-lg font-extrabold text-slate-900">📖 Tra Cứu Từ Điển Tiếng Việt</h3>
+        <button id="btn-close-dict" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold">✕</button>
+      </div>
+      <div class="mt-3">
+        <input id="input-dict-search" type="text" placeholder="Nhập từ tiếng Việt cần tra nghĩa..." class="w-full px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500 focus:bg-white focus:outline-none text-sm font-semibold" />
+      </div>
+      <div id="dict-search-results" class="mt-3 flex-1 overflow-y-auto space-y-2.5 custom-scroll pr-1"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. VIETNAMESE DICTIONARY DATABASE (CHUẨN 2 TIẾNG - DANH TỪ / ĐỘNG TỪ)
+    // =========================================================================
+    const RAW_DICTIONARY = [
+      ["học tập", "Động từ", "Học và luyện tập để có hiểu biết, có kỹ năng.", "Tinh thần học tập suốt đời."],
+      ["tập luyện", "Động từ", "Luyện đi luyện lại nhiều lần cho thành thạo.", "Tập luyện thể thao mỗi sáng."],
+      ["luyện thi", "Động từ", "Ôn tập kiến thức để chuẩn bị cho kỳ thi.", "Lớp luyện thi đại học."],
+      ["thi đấu", "Động từ", "Tranh tài cao thấp trong thể thao hoặc nghệ thuật.", "Đội tuyển đang thi đấu hết mình."],
+      ["đấu tranh", "Động từ", "Chống lại cái xấu, cái lạc hậu để bảo vệ lẽ phải.", "Đấu tranh vì công bằng xã hội."],
+      ["tranh luận", "Động từ", "Bàn cãi để tìm ra lẽ phải, chân lý.", "Cuộc tranh luận sôi nổi trên lớp."],
+      ["luận văn", "Danh từ", "Bài viết nghiên cứu khoa học để bảo vệ tốt nghiệp.", "Bảo vệ luận văn thạc sĩ."],
+      ["văn học", "Danh từ", "Nghệ thuật dùng ngôn từ để phản ánh đời sống.", "Kho tàng văn học dân gian Việt Nam."],
+      ["học sinh", "Danh từ", "Người đang theo học ở các trường phổ thông.", "Học sinh chăm ngoan học giỏi."],
+      ["sinh viên", "Danh từ", "Người đang học tập tại trường đại học, cao đẳng.", "Sinh viên tình nguyện mùa hè xanh."],
+      ["viên chức", "Danh từ", "Người làm việc chuyên môn trong đơn vị sự nghiệp công lập.", "Cán bộ, công chức, viên chức."],
+      ["chức năng", "Danh từ", "Công dụng, vai trò hoạt động của một bộ phận hay tổ chức.", "Chức năng của tim là bơm máu."],
+      ["năng lượng", "Danh từ", "Đại lượng đặc trưng cho khả năng sinh công.", "Năng lượng mặt trời rất sạch."],
+      ["lượng giác", "Danh từ", "Ngành toán học nghiên cứu quan hệ giữa cạnh và góc tam giác.", "Công thức lượng giác cơ bản."],
+      ["giác ngộ", "Động từ", "Nhận thức rõ chân lý, lẽ phải.", "Giác ngộ lý tưởng cách mạng."],
+      ["ngộ nghĩnh", "Tính từ", "Có nét đáng yêu, hay hay một cách tự nhiên.", "Em bé có điệu cười thật ngộ nghĩnh."],
+      ["nghĩnh ngợm", "Tính từ", "Tinh nghịch, hay đùa giỡn.", "Ánh mắt nghĩnh ngợm của trẻ thơ."],
+      ["ngợm đời", "Danh từ", "Kẻ tinh ranh, lọc lõi trong cuộc sống.", "Đúng là tay ngợm đời."],
+      ["đời sống", "Danh từ", "Toàn bộ hoạt động sinh hoạt vật chất và tinh thần của con người.", "Nâng cao đời sống nhân dân."],
+      ["sống động", "Tính từ", "Có sức gợi cảm, như đang diễn ra trước mắt.", "Bức tranh miêu tả rất sống động."],
+      ["động lực", "Danh từ", "Sức mạnh thúc đẩy con người hành động.", "Gia đình là động lực lớn nhất."],
+      ["lực lượng", "Danh từ", "Sức mạnh tập hợp của nhiều người hoặc phương tiện.", "Lực lượng vũ trang nhân dân."],
+      ["lượng mưa", "Danh từ", "Độ dày lớp nước mưa rơi xuống mặt đất.", "Lượng mưa trung bình năm nay cao."],
+      ["mưa rào", "Danh từ", "Mưa to nhưng chỉ diễn ra trong thời gian ngắn.", "Cơn mưa rào mùa hạ."],
+      ["rào cản", "Danh từ", "Vật hoặc điều kiện ngăn trở bước tiến.", "Vượt qua mọi rào cản ngôn ngữ."],
+      ["cản trở", "Động từ", "Làm cho việc tiến hành gặp khó khăn, chậm lại.", "Không được cản trở giao thông."],
+      ["trở ngại", "Danh từ", "Điều gây khó khăn, cản trở trên đường đi.", "Khắc phục mọi trở ngại."],
+      ["ngại ngùng", "Tính từ", "E dè, chưa dám mạnh dạn hành động.", "Đừng ngại ngùng khi đặt câu hỏi."],
+      ["ngùng ngoằng", "Tính từ", "Kéo dài, dây dưa không dứt khoát.", "Giải quyết dứt điểm, không ngùng ngoằng."],
+      ["ngoằng ngoèo", "Tính từ", "Có nhiều khúc quanh co, uốn lượn phức tạp.", "Con đường núi ngoằng ngoèo."],
+      ["mèo mướp", "Danh từ", "Loài mèo có bộ lông vằn xám đen.", "Chú mèo mướp nằm sưởi nắng."],
+      ["mướp đắng", "Danh từ", "Cây leo quả có vị đắng, dùng làm thực phẩm và thuốc.", "Canh mướp đắng nhồi thịt."],
+      ["đắng cay", "Tính từ", "Nỗi vất vả, tủi cực trong cuộc sống.", "Trải qua bao nỗi đắng cay."],
+      ["cay đắng", "Tính từ", "Đau xót, tủi hổ sâu sắc trong lòng.", "Bài học cay đắng."],
+      ["đắng ngắt", "Tính từ", "Rất đắng, đắng đến mức khó chịu.", "Thuốc nam đắng ngắt."],
+      ["ngắt quãng", "Động từ", "Bị dừng lại từng lúc, không liên tục.", "Đường truyền mạng bị ngắt quãng."],
+      ["quãng đường", "Danh từ", "Khoảng cách dài ngắn trên một tuyến đường.", "Quãng đường từ nhà đến trường."],
+      ["đường phố", "Danh từ", "Lối đi rộng rãi trong thành phố, hai bên có nhà cửa.", "Đường phố rợp bóng cây xanh."],
+      ["phố phường", "Danh từ", "Khu vực dân cư đông đúc ở thành thị.", "Phố phường nhộn nhịp ngày Tết."],
+      ["phường xã", "Danh từ", "Đơn vị hành chính cơ sở ở địa phương.", "Ủy ban nhân dân phường xã."],
+      ["xã hội", "Danh từ", "Cộng đồng người cùng sinh sống có tổ chức.", "Xã hội văn minh, hiện đại."],
+      ["hội nhập", "Động từ", "Hòa nhập vào cộng đồng chung rộng lớn hơn.", "Hội nhập kinh tế quốc tế."],
+      ["nhập học", "Động từ", "Bắt đầu vào học chính thức ở một trường.", "Ngày tựu trường nhập học."],
+      ["học bổng", "Danh từ", "Khoản tiền cấp cho học sinh, sinh viên có thành tích tốt.", "Nhận học bổng toàn phần."],
+      ["bổng lộc", "Danh từ", "Quyền lợi vật chất được hưởng nhờ chức vụ.", "Không tham lam bổng lộc."],
+      ["lộc biếc", "Danh từ", "Chồi non xanh tươi mới nhú vào mùa xuân.", "Cây đâm chồi nảy lộc biếc."],
+      ["biếc xanh", "Tính từ", "Màu xanh lam tươi sáng, trong trẻo.", "Bầu trời thu biếc xanh."],
+      ["xanh tươi", "Tính từ", "Có màu xanh non đầy sức sống.", "Cánh đồng lúa xanh tươi."],
+      ["tươi đẹp", "Tính từ", "Đẹp đẽ, tràn đầy sức sống và niềm vui.", "Quê hương đất nước tươi đẹp."],
+      ["đẹp đẽ", "Tính từ", "Có vẻ đẹp hài hòa, đáng yêu.", "Những kỷ niệm đẹp đẽ thời thơ ấu."],
+      ["đẽo gọt", "Động từ", "Dùng dao đục làm cho gọn và đẹp hơn.", "Câu văn được đẽo gọt công phu."],
+      ["gọt giũa", "Động từ", "Sửa sang, trau chuốt cho hoàn thiện.", "Gọt giũa từng lời ăn tiếng nói."],
+      ["giũa mài", "Động từ", "Rèn luyện công phu cho sắc bén, tinh thông.", "Giũa mài kinh sử."],
+      ["mài giũa", "Động từ", "Rèn luyện, trau dồi tài năng và phẩm chất.", "Mài giũa ý chí kiên cường."],
+      ["giũa móng", "Động từ", "Làm nhẵn và tạo dáng móng tay, móng chân.", "Dụng cụ giũa móng tay."],
+      ["móng vuốt", "Danh từ", "Móng sắc nhọn của loài thú ăn thịt.", "Móng vuốt sắc nhọn của đại bàng."],
+      ["vuốt ve", "Động từ", "Đưa nhẹ bàn tay lên để tỏ lòng âu yếm.", "Vuốt ve chú chó nhỏ."],
+      ["ve sầu", "Danh từ", "Côn trùng kêu râm ran vào mùa hè.", "Tiếng ve sầu gọi hè về."],
+      ["sầu riêng", "Danh từ", "Loại quả nhiệt đới có gai nhọn và mùi thơm đặc trưng.", "Sầu riêng là đặc sản miền Nam."],
+      ["riêng tư", "Tính từ", "Thuộc về cá nhân, không công khai.", "Tôn trọng quyền riêng tư."],
+      ["tư duy", "Danh từ", "Hoạt động trí tuệ phản ánh bản chất sự vật.", "Rèn luyện tư duy logic."],
+      ["duy trì", "Động từ", "Giữ cho tiếp tục tồn tại và hoạt động bình thường.", "Duy trì thói quen đọc sách."],
+      ["trì hoãn", "Động từ", "Kéo dài thời gian, chưa thực hiện ngay.", "Không nên trì hoãn công việc."],
+      ["hoãn binh", "Động từ", "Tạm dừng việc tiến công để chờ thời cơ.", "Kế sách hoãn binh."],
+      ["binh pháp", "Danh từ", "Nghệ thuật và phép tắc dùng quân đánh giặc.", "Binh pháp Tôn Tử."],
+      ["pháp luật", "Danh từ", "Hệ thống quy tắc xử sự chung do nhà nước ban hành.", "Sống và làm việc theo pháp luật."],
+      ["luật sư", "Danh từ", "Người hành nghề bào chữa và tư vấn pháp lý.", "Luật sư bảo vệ quyền lợi hợp pháp."],
+      ["sư phạm", "Danh từ", "Ngành đào tạo giáo viên và khoa học giảng dạy.", "Trường Đại học Sư phạm."],
+      ["phạm vi", "Danh từ", "Khoảng giới hạn của một lĩnh vực hay không gian.", "Trong phạm vi cho phép."],
+      ["vi mô", "Tính từ", "Có quy mô nhỏ, đi sâu vào từng bộ phận.", "Kinh tế vi mô."],
+      ["mô hình", "Danh từ", "Hình mẫu thu nhỏ hoặc khái quát hóa sự vật.", "Mô hình kinh tế tuần hoàn."],
+      ["hình ảnh", "Danh từ", "Dáng vẻ của sự vật hiện lên trước mắt hoặc trong tâm trí.", "Hình ảnh quê hương in sâu trong tim."],
+      ["ảnh hưởng", "Động từ", "Tác động làm thay đổi phần nào đến đối tượng khác.", "Thời tiết ảnh hưởng đến mùa màng."],
+      ["hưởng ứng", "Động từ", "Tán thành và tích cực tham gia theo.", "Hưởng ứng phong trào trồng cây."],
+      ["ứng dụng", "Động từ", "Đưa kiến thức, kỹ thuật vào thực tế đời sống.", "Ứng dụng trí tuệ nhân tạo."],
+      ["dụng cụ", "Danh từ", "Đồ vật dùng để thực hiện một công việc.", "Dụng cụ học tập đầy đủ."],
+      ["cụ thể", "Tính từ", "Rõ ràng, xác định, không chung chung.", "Đưa ra ví dụ cụ thể."],
+      ["thể thao", "Danh từ", "Hoạt động vận động rèn luyện sức khỏe và thi đấu.", "Phong trào thể dục thể thao."],
+      ["thao trường", "Danh từ", "Bãi rộng dùng để luyện tập quân sự.", "Thao trường đổ mồ hôi, chiến trường bớt đổ máu."],
+      ["trường học", "Danh từ", "Cơ sở giáo dục và đào tạo học sinh.", "Ngôi trường học thân yêu."],
+      ["học hỏi", "Động từ", "Tìm tòi, tiếp thu kiến thức từ người khác.", "Khiêm tốn học hỏi điều hay."],
+      ["hỏi thăm", "Động từ", "Hỏi han để biết tình hình sức khỏe, đời sống.", "Gọi điện hỏi thăm ông bà."],
+      ["thăm nom", "Động từ", "Đến xem xét tình hình và chăm sóc người thân.", "Thường xuyên thăm nom người ốm."],
+      ["nom dòm", "Động từ", "Nhìn ngó, quan sát xung quanh.", "Chú ý nom dòm nhà cửa."],
+      ["dòm ngó", "Động từ", "Để mắt theo dõi với ý đồ nào đó.", "Không ai dám dòm ngó."],
+      ["ngó sen", "Danh từ", "Phần thân non của cây sen mọc dưới bùn, ăn giòn ngọt.", "Gỏi ngó sen tôm thịt."],
+      ["sen hồng", "Danh từ", "Hoa sen có cánh màu hồng thanh khiết.", "Đầm sen hồng tỏa hương thơm ngát."],
+      ["hồng hà", "Danh từ", "Tên gọi khác của sông Hồng ở miền Bắc Việt Nam.", "Phù sa sông Hồng Hà."],
+      ["hà nội", "Danh từ", "Thủ đô ngàn năm văn hiến của nước Việt Nam.", "Hà Nội mùa thu đẹp dịu dàng."],
+      ["nội dung", "Danh từ", "Phần cốt lõi bên trong của một tác phẩm hay vấn đề.", "Nội dung cuốn sách rất ý nghĩa."],
+      ["dung hòa", "Động từ", "Điều hòa các yếu tố khác nhau cho hợp lý.", "Dung hòa lợi ích giữa các bên."],
+      ["hòa bình", "Danh từ", "Trạng thái yên ổn, không có chiến tranh.", "Nhân dân yêu chuộng hòa bình."],
+      ["bình minh", "Danh từ", "Lúc mặt trời mới mọc vào buổi sáng sớm.", "Ngắm bình minh trên biển."],
+      ["minh bạch", "Tính từ", "Rõ ràng, công khai, không giấu giếm.", "Tài chính công khai minh bạch."],
+      ["bạch dương", "Danh từ", "Loài cây thân gỗ vỏ trắng mọc nhiều ở xứ lạnh.", "Rừng bạch dương mùa thu."],
+      ["dương cầm", "Danh từ", "Tên gọi khác của đàn piano.", "Tiếng đàn dương cầm du dương."],
+      ["cầm tay", "Động từ", "Nắm lấy tay để bày tỏ tình cảm hoặc dẫn dắt.", "Cầm tay nhau cùng bước."],
+      ["tay nghề", "Danh từ", "Trình độ kỹ năng làm nghề của người lao động.", "Người thợ có tay nghề cao."],
+      ["nghề nghiệp", "Danh từ", "Công việc chuyên môn làm để sinh sống.", "Định hướng nghề nghiệp tương lai."],
+      ["nghiệp vụ", "Danh từ", "Công việc chuyên môn của một ngành nghề.", "Bồi dưỡng nghiệp vụ chuyên môn."],
+      ["vụ mùa", "Danh từ", "Thời kỳ gieo trồng và thu hoạch chính trong năm.", "Nông dân phấn khởi đón vụ mùa bội thu."],
+      ["mùa xuân", "Danh từ", "Mùa đầu tiên trong năm, cây cối đâm chồi nảy lộc.", "Mùa xuân ấm áp muôn hoa đua nở."],
+      ["xuân sắc", "Danh từ", "Vẻ đẹp tươi trẻ của tuổi thanh xuân.", "Tuổi trẻ rạng rỡ xuân sắc."],
+      ["sắc màu", "Danh từ", "Màu sắc phong phú, đa dạng.", "Bức tranh cuộc sống muôn sắc màu."],
+      ["màu mỡ", "Tính từ", "Đất đai giàu chất dinh dưỡng, tốt cho cây trồng.", "Đồng bằng châu thổ màu mỡ."],
+      ["mỡ màng", "Tính từ", "Béo tốt, bóng bẩy, đầy sức sống.", "Lá cây xanh non mỡ màng."],
+      ["màng nhĩ", "Danh từ", "Bộ phận mỏng trong tai giúp tiếp nhận âm thanh.", "Bảo vệ màng nhĩ khỏi tiếng ồn lớn."],
+      ["nhĩ mục", "Danh từ", "Tai và mắt, chỉ sự nghe nhìn.", "Làm vui tai đẹp mắt nhĩ mục."],
+      ["mục tiêu", "Danh từ", "Đích cần đạt tới trong hoạt động.", "Kiên trì theo đuổi mục tiêu."],
+      ["tiêu chuẩn", "Danh từ", "Điều quy định làm căn cứ để đánh giá chất lượng.", "Đạt tiêu chuẩn quốc tế."],
+      ["chuẩn bị", "Động từ", "Sửa soạn trước những gì cần thiết.", "Chuẩn bị hành trang bước vào đời."],
+      ["bị động", "Tính từ", "Không tự chủ được, phải phụ thuộc vào hoàn cảnh.", "Tránh rơi vào thế bị động."],
+      ["động viên", "Động từ", "Khích lệ tinh thần để người khác cố gắng hơn.", "Lời động viên kịp thời."],
+      ["viên mãn", "Tính từ", "Đầy đủ, trọn vẹn, hạnh phúc.", "Cuộc sống gia đình viên mãn."],
+      ["mãn nguyện", "Tính từ", "Hài lòng vì đạt được điều mong muốn.", "Nụ cười mãn nguyện."],
+      ["nguyện vọng", "Danh từ", "Điều mong muốn tha thiết đạt được.", "Đáp ứng nguyện vọng chính đáng."],
+      ["vọng gác", "Danh từ", "Chòi cao để canh gác, quan sát từ xa.", "Người lính đứng trên vọng gác biên cương."],
+      ["gác cổng", "Động từ", "Canh giữ ở cửa ra vào.", "Chú bảo vệ gác cổng trường."],
+      ["cổng chào", "Danh từ", "Cổng dựng lên để đón tiếp khách trong dịp lễ hội.", "Cổng chào rực rỡ cờ hoa."],
+      ["chào hỏi", "Động từ", "Tỏ thái độ lễ phép, thân thiện khi gặp gỡ.", "Biết chào hỏi người lớn tuổi."],
+      ["hỏi han", "Động từ", "Hỏi thăm một cách ân cần, chu đáo.", "Hàng xóm láng giềng ân cần hỏi han."],
+      ["han gỉ", "Tính từ", "Kim loại bị oxy hóa, sần sùi và nâu đỏ.", "Cánh cổng sắt lâu ngày bị han gỉ."],
+      ["gỉ sắt", "Danh từ", "Lớp chất màu nâu đỏ bám trên sắt bị oxy hóa.", "Làm sạch lớp gỉ sắt."],
+      ["sắt đá", "Tính từ", "Vững vàng, kiên định không gì lay chuyển nổi.", "Tấm lòng son sắt đá."],
+      ["đá quý", "Danh từ", "Loại khoáng vật hiếm, đẹp dùng làm đồ trang sức.", "Khai thác và chế tác đá quý."],
+      ["quý giá", "Tính từ", "Có giá trị cao, đáng trân trọng.", "Thời gian là tài sản quý giá nhất."],
+      ["giá trị", "Danh từ", "Ý nghĩa, tầm quan trọng của sự vật.", "Giá trị truyền thống tốt đẹp."],
+      ["trị giá", "Động từ", "Có giá bằng một khoản tiền nhất định.", "Món quà trị giá tinh thần vô giá."],
+      ["giá sách", "Danh từ", "Đồ dùng có nhiều ngăn để xếp sách vở.", "Giá sách gọn gàng ngăn nắp."],
+      ["sách vở", "Danh từ", "Sách và vở dùng cho việc học tập nói chung.", "Góc học tập đầy ắp sách vở."],
+      ["vở kịch", "Danh từ", "Tác phẩm sân khấu được biểu diễn.", "Vở kịch để lại nhiều xúc động."],
+      ["kịch bản", "Danh từ", "Văn bản viết sẵn làm cơ sở dựng phim hoặc kịch.", "Kịch bản phim hấp dẫn."],
+      ["bản lĩnh", "Danh từ", "Khả năng tự quyết định và vững vàng trước khó khăn.", "Thể hiện bản lĩnh vững vàng."],
+      ["lĩnh vực", "Danh từ", "Phạm vi hoạt động chuyên môn riêng biệt.", "Thành công trong nhiều lĩnh vực."],
+      ["vực thẳm", "Danh từ", "Nơi trũng rất sâu và hiểm trở.", "Nhìn xuống vực thẳm núi rừng."],
+      ["thẳm sâu", "Tính từ", "Rất sâu, khó dò tới đáy.", "Tình cảm thẳm sâu trong lòng."],
+      ["sâu sắc", "Tính từ", "Có chiều sâu về tư tưởng, tình cảm.", "Bài học nhân văn sâu sắc."],
+      ["sắc bén", "Tính từ", "Rất sắc và nhạy, có khả năng phân tích tinh tế.", "Lập luận sắc bén."],
+      ["bén rễ", "Động từ", "Cây mọc rễ bám chặt vào đất để phát triển.", "Cây non đã bén rễ xanh tốt."],
+      ["rễ cây", "Danh từ", "Bộ phận của cây mọc dưới đất để hút nước và muối khoáng.", "Rễ cây bám sâu vào lòng đất."],
+      ["cây cối", "Danh từ", "Các loài thực vật nói chung.", "Trồng nhiều cây cối bảo vệ môi trường."],
+      ["cối xay", "Danh từ", "Dụng cụ dùng để nghiền nhỏ hạt ngũ cốc.", "Cối xay gió trên thảo nguyên."],
+      ["xay xát", "Động từ", "Tách vỏ trấu và làm trắng hạt gạo.", "Nhà máy xay xát lúa gạo."],
+      ["xát muối", "Động từ", "Chà xát muối lên bề mặt để làm sạch hoặc bảo quản.", "Xát muối rửa sạch cá."],
+      ["muối biển", "Danh từ", "Muối được làm từ nước biển bốc hơi.", "Hạt muối biển trắng tinh."],
+      ["biển cả", "Danh từ", "Vùng nước mặn mênh mông rộng lớn.", "Con tàu vươn ra biển cả."],
+      ["cả tin", "Tính từ", "Dễ tin người mà thiếu sự cân nhắc.", "Người hiền lành nhưng hơi cả tin."],
+      ["tin tưởng", "Động từ", "Tin vào năng lực, phẩm chất tốt đẹp của người khác.", "Luôn tin tưởng vào tương lai."],
+      ["tưởng tượng", "Động từ", "Tạo ra trong tâm trí hình ảnh những điều chưa có trước mắt.", "Trí tưởng tượng phong phú."],
+      ["tượng đài", "Danh từ", "Công trình điêu khắc lớn để tưởng niệm nhân vật, sự kiện.", "Tượng đài chiến thắng lịch sử."],
+      ["đài sen", "Danh từ", "Phần giữa của hoa sen, khi già chứa các hạt sen.", "Đài sen tỏa hương thơm ngát."],
+      ["sen trắng", "Danh từ", "Loài hoa sen cánh trắng tinh khôi.", "Đóa sen trắng thanh tao."],
+      ["trắng tinh", "Tính từ", "Trắng hoàn toàn, không một vết bẩn.", "Áo dài trắng tinh khôi."],
+      ["tinh thần", "Danh từ", "Ý thức, tư tưởng, tình cảm bên trong con người.", "Tinh thần đoàn kết dân tộc."],
+      ["thần thoại", "Danh từ", "Truyện cổ kể về các vị thần giải thích tự nhiên.", "Thần thoại Hy Lạp."],
+      ["thoại kịch", "Danh từ", "Loại hình sân khấu chủ yếu dùng lời nói đối thoại.", "Nghệ thuật thoại kịch hiện đại."],
+      ["kịch tính", "Danh từ", "Tính chất căng thẳng, hấp dẫn như trên sân khấu.", "Trận đấu diễn ra đầy kịch tính."],
+      ["tính toán", "Động từ", "Cân nhắc, xem xét kỹ lưỡng các con số hoặc phương án.", "Tính toán cẩn thận trước khi làm."],
+      ["toán học", "Danh từ", "Khoa học nghiên cứu về số, cấu trúc và không gian.", "Toán học là nền tảng của khoa học."],
+      ["học thuật", "Danh từ", "Kiến thức chuyên sâu mang tính nghiên cứu khoa học.", "Diễn đàn trao đổi học thuật."],
+      ["thuật ngữ", "Danh từ", "Từ ngữ biểu thị khái niệm chính xác của một ngành khoa học.", "Thuật ngữ công nghệ thông tin."],
+      ["ngữ pháp", "Danh từ", "Hệ thống quy tắc cấu tạo từ và đặt câu của ngôn ngữ.", "Nắm vững ngữ pháp tiếng Việt."],
+      ["pháp lý", "Danh từ", "Những nguyên tắc thuộc về luật pháp.", "Tư vấn thủ tục pháp lý."],
+      ["lý tưởng", "Danh từ", "Mục đích cao đẹp nhất mà con người phấn đấu đạt tới.", "Sống có hoài bão và lý tưởng."],
+      ["tưởng nhớ", "Động từ", "Nhớ tới với lòng biết ơn và kính trọng.", "Tưởng nhớ công ơn tổ tiên."],
+      ["nhớ nhung", "Động từ", "Nhớ da diết người thân ở xa.", "Nỗi nhớ nhung quê nhà."],
+      ["nhung lụa", "Danh từ", "Vải quý mềm mịn nói chung.", "Áo gấm nhung lụa."],
+      ["lụa là", "Danh từ", "Các loại vải tơ tằm mềm mại, quý giá.", "Lụa là gấm vóc Việt Nam."],
+      ["là lượt", "Tính từ", "Phẳng phiu, bóng bẩy, gọn gàng.", "Quần áo được ủi phẳng là lượt."],
+      ["lượt đi", "Danh từ", "Chiều đi từ điểm xuất phát đến đích.", "Trận đấu lượt đi trên sân nhà."],
+      ["đi bộ", "Động từ", "Di chuyển bằng chân với tốc độ bình thường.", "Đi bộ mỗi ngày rất tốt cho tim mạch."],
+      ["bộ đội", "Danh từ", "Quân nhân trong lực lượng vũ trang nhân dân.", "Chú bộ đội biên phòng."],
+      ["đội ngũ", "Danh từ", "Tập hợp những người cùng chung nhiệm vụ, nghề nghiệp.", "Đội ngũ giáo viên tâm huyết."],
+      ["ngũ cốc", "Danh từ", "Các loại hạt lương thực như lúa, ngô, đậu.", "Ngũ cốc dinh dưỡng buổi sáng."],
+      ["cốc nước", "Danh từ", "Chiếc cốc đựng nước để uống.", "Uống một cốc nước ấm mỗi sáng."],
+      ["nước non", "Danh từ", "Sông và núi, chỉ đất nước, giang sơn.", "Non sông gấm vóc nước non Việt Nam."],
+      ["non sông", "Danh từ", "Núi và sông, biểu tượng thiêng liêng của Tổ quốc.", "Bảo vệ vững chắc non sông."],
+      ["sông ngòi", "Danh từ", "Các dòng nước chảy tự nhiên lớn nhỏ nói chung.", "Mạng lưới sông ngòi dày đặc."],
+      ["ngòi bút", "Danh từ", "Đầu nhọn của cây bút dùng để viết.", "Ngòi bút sắc sảo của nhà văn."],
+      ["bút chì", "Danh từ", "Bút có lõi bằng than chì dùng để viết, vẽ.", "Vẽ phác thảo bằng bút chì."],
+      ["chì màu", "Danh từ", "Bút chì có nhiều màu sắc dùng để tô vẽ.", "Hộp bút chì màu của bé."],
+      ["màu sắc", "Danh từ", "Vẻ đẹp tươi sáng của ánh sáng phản chiếu.", "Thế giới tự nhiên rực rỡ màu sắc."],
+      ["sắc sảo", "Tính từ", "Nhanh trí, tinh tế và sâu sắc.", "Ánh mắt thông minh sắc sảo."],
+      ["sảo quyệt", "Tính từ", "Nhiều mưu mẹo gian trá.", "Âm mưu sảo quyệt."],
+      ["quyệt lợi", "Danh từ", "Lợi ích riêng tư tầm thường.", "Không chạy theo quyệt lợi cá nhân."],
+      ["lợi ích", "Danh từ", "Điều có ích, mang lại kết quả tốt.", "Đặt lợi ích tập thể lên trên hết."],
+      ["ích kỷ", "Tính từ", "Chỉ biết nghĩ đến quyền lợi của riêng mình.", "Sống vị tha, không ích kỷ."],
+      ["kỷ luật", "Danh từ", "Những quy định bắt buộc mọi người phải tuân theo.", "Tính kỷ luật cao tạo nên sức mạnh."],
+      ["luật lệ", "Danh từ", "Các quy định pháp luật và tập quán phải tuân thủ.", "Chấp hành nghiêm luật lệ giao thông."],
+      ["lệ phí", "Danh từ", "Khoản tiền phải nộp khi được phục vụ thủ tục hành chính.", "Lệ phí đăng ký dự thi."],
+      ["phí phạm", "Động từ", "Sử dụng bừa bãi, gây lãng phí.", "Không được phí phạm thức ăn."],
+      ["phạm lỗi", "Động từ", "Mắc sai sót vi phạm quy tắc.", "Cầu thủ phạm lỗi ngoài vòng cấm."],
+      ["lỗi thời", "Tính từ", "Đã cũ, không còn phù hợp với hiện tại.", "Công nghệ cũ đã trở nên lỗi thời."],
+      ["thời gian", "Danh từ", "Khái niệm đo lường sự nối tiếp của các sự kiện.", "Quý trọng từng phút giây thời gian."],
+      ["gian nan", "Tính từ", "Nhiều khó khăn, vất vả phải vượt qua.", "Vượt qua chặng đường gian nan."],
+      ["nan giải", "Tính từ", "Khó tìm ra cách giải quyết ổn thỏa.", "Bài toán kinh tế nan giải."],
+      ["giải pháp", "Danh từ", "Phương pháp giải quyết một vấn đề.", "Tìm ra giải pháp tối ưu."],
+      ["pháp chế", "Danh từ", "Chế độ quản lý xã hội bằng pháp luật.", "Tăng cường pháp chế xã hội chủ nghĩa."],
+      ["chế tạo", "Động từ", "Làm ra sản phẩm, máy móc theo quy trình kỹ thuật.", "Chế tạo robot tự động hóa."],
+      ["tạo hóa", "Danh từ", "Tự nhiên, thiên nhiên sinh ra muôn loài.", "Kỳ quan tuyệt đẹp của tạo hóa."],
+      ["hóa học", "Danh từ", "Khoa học nghiên cứu về chất và sự biến đổi của chất.", "Phòng thí nghiệm hóa học."],
+      ["học viện", "Danh từ", "Cơ sở đào tạo bậc đại học và nghiên cứu chuyên sâu.", "Học viện Kỹ thuật Quân sự."],
+      ["viện trợ", "Động từ", "Giúp đỡ về tiền bạc, hàng hóa giữa các quốc gia.", "Hàng viện trợ nhân đạo."],
+      ["trợ giúp", "Động từ", "Giúp đỡ người khác lúc khó khăn.", "Sẵn sàng trợ giúp bạn bè."],
+      ["giúp đỡ", "Động từ", "Làm việc có ích cho người khác vượt qua khó khăn.", "Tương thân tương ái, giúp đỡ lẫn nhau."],
+      ["đỡ đần", "Động từ", "Giúp một tay trong công việc hằng ngày.", "Con cái biết đỡ đần cha mẹ."],
+      ["đần độn", "Tính từ", "Chậm hiểu, kém thông minh.", "Thái độ thờ ơ đần độn."],
+      ["độn thổ", "Động từ", "Phép thuật biến xuống đất theo truyện thần thoại.", "Phép độn thổ trong truyện cổ."],
+      ["thổ nhưỡng", "Danh từ", "Lớp đất trên bề mặt trái đất nơi cây cối sinh sống.", "Nghiên cứu thổ nhưỡng nông nghiệp."],
+      ["nhưỡng mộ", "Động từ", "Kính phục và yêu mến tài năng, đức độ.", "Nhưỡng mộ tấm gương vượt khó."],
+      ["mộ phần", "Danh từ", "Nơi chôn cất người đã khuất.", "Chăm sóc mộ phần tổ tiên."],
+      ["phần thưởng", "Danh từ", "Vật hoặc tiền trao tặng để khen ngợi thành tích.", "Phần thưởng xứng đáng cho nỗ lực."],
+      ["thưởng thức", "Động từ", "Cảm nhận cái hay, cái đẹp của nghệ thuật hoặc món ngon.", "Thưởng thức tách trà sen buổi sáng."],
+      ["thức dậy", "Động từ", "Tỉnh giấc ngủ và rời khỏi giường.", "Thức dậy sớm đón bình minh."],
+      ["dậy sóng", "Động từ", "Nổi sóng lớn hoặc gây xôn xao dư luận.", "Biển cả dậy sóng."],
+      ["sóng gió", "Danh từ", "Thử thách, biến cố lớn trong cuộc đời.", "Cùng nhau vượt qua mọi sóng gió."],
+      ["gió mùa", "Danh từ", "Gió thổi theo mùa nhất định trong năm.", "Gió mùa đông bắc tràn về."],
+      ["mùa thu", "Danh từ", "Mùa chuyển tiếp từ hạ sang đông, trời mát mẻ.", "Mùa thu Hà Nội hương cốm mới."],
+      ["thu hoạch", "Động từ", "Gặt hái, lấy về sản phẩm trồng trọt đến kỳ.", "Nông dân thu hoạch lúa chín."],
+      ["hoạch định", "Động từ", "Vạch ra kế hoạch, đường lối phát triển lâu dài.", "Hoạch định chiến lược tương lai."],
+      ["định hướng", "Động từ", "Xác định phương hướng hành động đúng đắn.", "Định hướng phát triển bền vững."],
+      ["hướng dương", "Danh từ", "Loài hoa lớn màu vàng luôn hướng về phía mặt trời.", "Cánh đồng hoa hướng dương rực rỡ."],
+      ["dương lịch", "Danh từ", "Lịch tính theo chu kỳ Trái Đất quay quanh Mặt Trời.", "Ngày mùng 1 tháng 1 dương lịch."],
+      ["lịch sử", "Danh từ", "Quá trình phát triển của xã hội loài người qua các thời kỳ.", "Tìm hiểu lịch sử dân tộc Việt Nam."],
+      ["sử sách", "Danh từ", "Sách ghi chép lại các sự kiện lịch sử.", "Chiến công lưu danh sử sách."],
+      ["sách báo", "Danh từ", "Các ấn phẩm xuất bản định kỳ và sách nói chung.", "Đọc sách báo mỗi ngày mở mang tri thức."],
+      ["báo chí", "Danh từ", "Ngành truyền thông đưa tin tức thời sự.", "Báo chí cách mạng Việt Nam."],
+      ["chí hướng", "Danh từ", "Mục tiêu, lý tưởng lớn mà con người quyết tâm theo đuổi.", "Người có chí hướng lớn."],
+      ["hướng dẫn", "Động từ", "Chỉ bảo cách thức tiến hành công việc.", "Hướng dẫn tận tình từng bước."],
+      ["dẫn đầu", "Động từ", "Đi trước, đứng ở vị trí cao nhất.", "Vận động viên dẫn đầu đoàn đua."],
+      ["đầu tư", "Động từ", "Bỏ vốn, công sức để phát triển sản xuất hoặc tri thức.", "Đầu tư cho giáo dục là đầu tư cho tương lai."],
+      ["tư liệu", "Danh từ", "Tài liệu, vật liệu dùng cho nghiên cứu hoặc sản xuất.", "Tư liệu lịch sử quý báu."],
+      ["liệu pháp", "Danh từ", "Phương pháp chữa bệnh hoặc chăm sóc sức khỏe.", "Liệu pháp thư giãn tinh thần."],
+      ["pháp nhân", "Danh từ", "Tổ chức có đủ điều kiện pháp lý tham gia quan hệ xã hội.", "Tư cách pháp nhân độc lập."],
+      ["nhân dân", "Danh từ", "Đông đảo người dân thuộc mọi tầng lớp trong nước.", "Vì nhân dân phục vụ."],
+      ["dân tộc", "Danh từ", "Cộng đồng người hình thành lâu dài trong lịch sử.", "Bản sắc văn hóa dân tộc."],
+      ["tộc người", "Danh từ", "Cộng đồng người có chung ngôn ngữ và văn hóa.", "54 tộc người anh em trên đất nước Việt Nam."],
+      ["người thân", "Danh từ", "Những người có quan hệ ruột thịt, gắn bó trong gia đình.", "Sum họp bên người thân yêu."],
+      ["thân thiện", "Tính từ", "Cởi mở, hòa nhã, dễ gần gũi.", "Môi trường học tập thân thiện."],
+      ["thiện chí", "Danh từ", "Ý muốn tốt đẹp, chân thành hợp tác.", "Thể hiện thiện chí hòa bình."],
+      ["chí công", "Tính từ", "Hết sức công bằng, không thiên vị.", "Giải quyết việc công một cách chí công vô tư."],
+      ["công nghệ", "Danh từ", "Ứng dụng khoa học kỹ thuật vào sản xuất và đời sống.", "Kỷ nguyên công nghệ số."],
+      ["nghệ thuật", "Danh từ", "Hoạt động sáng tạo ra cái đẹp thẩm mỹ.", "Tác phẩm nghệ thuật đặc sắc."],
+      ["thuật toán", "Danh từ", "Quy trình các bước logic để giải một bài toán.", "Tối ưu hóa thuật toán máy tính."],
+      ["toán đố", "Danh từ", "Bài toán nêu dưới dạng lời văn cần suy luận.", "Giải bài toán đố thông minh."],
+      ["đố vui", "Danh từ", "Trò chơi đặt câu hỏi thông minh mang tính giải trí.", "Chương trình đố vui có thưởng."],
+      ["vui tươi", "Tính từ", "Tươi tắn, tràn đầy niềm vui.", "Gương mặt vui tươi rạng rỡ."],
+      ["tươi sáng", "Tính từ", "Sáng sủa, đầy hứa hẹn tốt đẹp.", "Tương lai tươi sáng rộng mở."],
+      ["sáng tạo", "Động từ", "Tìm ra cái mới, cách làm mới có giá trị.", "Không ngừng đổi mới và sáng tạo."],
+      ["tạo dựng", "Động từ", "Xây dựng nên sự nghiệp, cơ ngơi từ đầu.", "Tạo dựng sự nghiệp vững chắc."],
+      ["dựng xây", "Động từ", "Xây đắp, kiến thiết công trình hay đất nước.", "Chung tay dựng xây quê hương."],
+      ["xây dựng", "Động từ", "Làm nên công trình kiến trúc hoặc tổ chức.", "Xây dựng nông thôn mới."],
+      ["dựng nước", "Động từ", "Sáng lập và xây dựng quốc gia từ buổi đầu.", "Công lao dựng nước của các vua Hùng."],
+      ["nước nhà", "Danh từ", "Đất nước, Tổ quốc thân yêu của mình.", "Góp sức xây dựng nước nhà giàu đẹp."]
+    ];
+
+    // Helper: kiểm tra từ có phải Tính từ không
+    function isAdjectivePos(pos) {
+      if (!pos) return false;
+      const p = pos.toLowerCase();
+      return p.includes("tính từ") || p === "adj" || p === "adjective";
+    }
+
+    // Build Indexed Dictionary Map (loại bỏ hoàn toàn Tính từ khỏi kho từ hợp lệ)
+    const DICTIONARY_MAP = new Map();
+    const PREFIX_INDEX = new Map();
+
+    function normalizeWord(str) {
+      return str
+        .toLowerCase()
+        .normalize("NFC")
+        .replace(/[.,!?;:"'()\[\]{}]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getSyllables(word) {
+      return normalizeWord(word).split(" ").filter(Boolean);
+    }
+
+    // Index dictionary
+    RAW_DICTIONARY.forEach(([word, pos, meaning, example]) => {
+      const norm = normalizeWord(word);
+      const sylls = getSyllables(norm);
+      if (sylls.length === 2 && !isAdjectivePos(pos)) {
+        const entry = { word: norm, pos, meaning, example, source: "Từ điển Tiếng Việt" };
+        DICTIONARY_MAP.set(norm, entry);
+        const first = sylls[0];
+        if (!PREFIX_INDEX.has(first)) PREFIX_INDEX.set(first, []);
+        PREFIX_INDEX.get(first).push(entry);
+      }
+    });
+
+    // =========================================================================
+    // 2. SOUND EFFECTS (WEB AUDIO API)
+    // =========================================================================
+    let soundEnabled = true;
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    let audioCtx = null;
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        if (!audioCtx) audioCtx = new AudioCtx();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        const now = audioCtx.currentTime;
+
+        if (type === "success") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          osc.frequency.setValueAtTime(783.99, now + 0.16);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+          osc.start(now);
+          osc.stop(now + 0.32);
+        } else if (type === "error") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(190, now);
+          osc.frequency.linearRampToValueAtTime(135, now + 0.22);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === "bot") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(554.37, now + 0.09);
+          gain.gain.setValueAtTime(0.1, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.start(now);
+          osc.stop(now + 0.22);
+        } else if (type === "win") {
+          [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = "triangle";
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.frequency.setValueAtTime(freq, now + i * 0.1);
+            g.gain.setValueAtTime(0.14, now + i * 0.1);
+            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.35);
+            o.start(now + i * 0.1);
+            o.stop(now + i * 0.1 + 0.35);
+          });
+        }
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 3. GEMINI AI INTEGRATION & 3-TIER DICTIONARY VALIDATOR (NO ADJECTIVES)
+    // =========================================================================
+    const GEMINI_KEY_STORAGE = "noitu_gemini_api_key";
+    const remoteCache = new Map();
+
+    function getGeminiApiKey() {
+      return (localStorage.getItem(GEMINI_KEY_STORAGE) || "").trim();
+    }
+
+    function updateAiStatusUI() {
+      const hasKey = Boolean(getGeminiApiKey());
+      const dot = document.getElementById("ai-status-dot");
+      if (dot) {
+        dot.className = hasKey
+          ? "w-2 h-2 rounded-full bg-emerald-500 animate-pulse"
+          : "w-2 h-2 rounded-full bg-slate-400";
+      }
+    }
+
+    async function callGeminiJSON(promptText, overrideKey = "") {
+      const userKey = (overrideKey || getGeminiApiKey()).trim();
+      if (!userKey) return null;
+
+      // Sử dụng model mới nhất gemini-3.5-flash-lite và dự phòng gemini-3-flash-preview
+      const models = ["gemini-3.5-flash-lite", "gemini-3-flash-preview"];
+      let lastErr = null;
+
+      for (const model of models) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 10000);
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(userKey)}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: promptText }] }],
+              generationConfig: {
+                temperature: 0.2,
+                responseMimeType: "application/json"
+              }
+            })
+          });
+          clearTimeout(timeoutId);
+
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const apiMsg = errJson?.error?.message || `HTTP ${res.status}`;
+            lastErr = new Error(apiMsg);
+            if (res.status === 404 || res.status === 400) continue;
+            throw lastErr;
+          }
+
+          const data = await res.json();
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          const cleanJson = rawText.replace(/```json|```/g, "").trim();
+          return JSON.parse(cleanJson);
+        } catch (err) {
+          clearTimeout(timeoutId);
+          if (err.name === "AbortError") {
+            lastErr = new Error("Quá thời gian kết nối (10s) tới Google AI.");
+          } else if (err.message === "Failed to fetch") {
+            lastErr = new Error("Trình duyệt chặn kết nối mạng (Failed to fetch). Hãy chạy trên GitHub Pages và tắt AdBlock.");
+          } else {
+            lastErr = err;
+          }
+        }
+      }
+      throw lastErr || new Error("Không thể kết nối Gemini AI.");
+    }
+
+    async function validateWordWithGemini(word, apiKeyOverride = "") {
+      const prompt = `Bạn là trọng tài từ điển tiếng Việt chuẩn xác. Kiểm tra cụm từ 2 tiếng: "${word}".
+Trả về JSON đúng định dạng sau (không giải thích thêm):
+{
+  "valid": true hoặc false (true nếu là từ ghép hoặc cụm từ có nghĩa tự nhiên trong tiếng Việt; false nếu vô nghĩa hoặc sai chính tả),
+  "pos": "Danh từ" hoặc "Động từ" hoặc "Tính từ" hoặc "Cụm từ",
+  "meaning": "Giải nghĩa ngắn gọn, dễ hiểu bằng tiếng Việt (1 câu)",
+  "example": "Một câu ví dụ tự nhiên có chứa từ này"
+}`;
+      const result = await callGeminiJSON(prompt, apiKeyOverride);
+      if (!result || typeof result.valid !== "boolean") return null;
+
+      if (result.valid) {
+        const pos = result.pos || "Từ ghép";
+        const isAdj = isAdjectivePos(pos);
+        const entry = {
+          word,
+          pos,
+          meaning: result.meaning || "Từ vựng tiếng Việt được xác thực bởi Gemini AI.",
+          example: result.example || `Ví dụ sử dụng từ “${word}”.`,
+          source: "Từ điển AI (Gemini)"
+        };
+        if (!isAdj) {
+          DICTIONARY_MAP.set(word, entry);
+          const first = getSyllables(word)[0];
+          if (first) {
+            if (!PREFIX_INDEX.has(first)) PREFIX_INDEX.set(first, []);
+            if (!PREFIX_INDEX.get(first).some(x => x.word === word)) {
+              PREFIX_INDEX.get(first).push(entry);
+            }
+          }
+        }
+        return { valid: !isAdj, isAdjective: isAdj, entry };
+      }
+      return { valid: false, entry: null };
+    }
+
+    async function findHintWithGemini(requiredSyllable, usedSet) {
+      if (!getGeminiApiKey()) return null;
+      const usedSample = Array.from(usedSet).slice(-35).join(", ");
+      const prompt = `Cho một từ ghép tiếng Việt 2 tiếng có nghĩa, BẮT ĐẦU bằng tiếng "${requiredSyllable}".
+LƯU Ý QUAN TRỌNG:
+1. KHÔNG ĐƯỢC là Tính từ (chỉ chọn Danh từ hoặc Động từ).
+2. KHÔNG ĐƯỢC trùng với bất kỳ từ nào trong danh sách đã dùng sau: [${usedSample}].
+Trả về JSON:
+{
+  "word": "từ 2 tiếng viết thường",
+  "pos": "Danh từ hoặc Động từ",
+  "meaning": "Giải nghĩa ngắn gọn",
+  "example": "Câu ví dụ ngắn"
+}`;
+      try {
+        const res = await callGeminiJSON(prompt);
+        if (!res || !res.word) return null;
+        const norm = normalizeWord(res.word);
+        const sylls = getSyllables(norm);
+        const pos = res.pos || "Danh từ";
+        if (sylls.length === 2 && sylls[0] === requiredSyllable && !usedSet.has(norm) && !isAdjectivePos(pos)) {
+          const entry = {
+            word: norm,
+            pos,
+            meaning: res.meaning || "Từ vựng được gợi ý bởi Gemini AI.",
+            example: res.example || `Ví dụ với từ “${norm}”.`,
+            source: "Gợi ý AI (Gemini)"
+          };
+          DICTIONARY_MAP.set(norm, entry);
+          return entry;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    async function checkWiktionary(word) {
+      if (remoteCache.has(word)) return remoteCache.get(word);
+      try {
+        const url = `https://vi.wiktionary.org/w/api.php?action=query&titles=${encodeURIComponent(word)}&prop=extracts&exintro=1&explaintext=1&format=json&origin=*`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const pages = data?.query?.pages;
+        if (!pages) return null;
+        const pageId = Object.keys(pages)[0];
+        if (pageId === "-1") return null;
+        const extract = (pages[pageId].extract || "").trim();
+        if (!extract) return null;
+
+        const isAdj = /tính từ/i.test(extract.slice(0, 120));
+        let pos = "Danh từ";
+        if (isAdj) pos = "Tính từ";
+        else if (/động từ/i.test(extract.slice(0, 120))) pos = "Động từ";
+
+        const lines = extract.split("\n").map(l => l.trim()).filter(l => l.length > 8 && !/^tiếng việt$/i.test(l));
+        const meaning = lines[1] || lines[0] || "Từ vựng tiếng Việt được ghi nhận trên Wiktionary.";
+        const entry = {
+          word,
+          pos,
+          meaning: meaning.slice(0, 180) + (meaning.length > 180 ? "..." : ""),
+          example: `Từ vựng “${word}” được xác nhận qua từ điển mở.`,
+          source: "Wiktionary Tiếng Việt"
+        };
+        remoteCache.set(word, entry);
+        if (!isAdj) {
+          DICTIONARY_MAP.set(word, entry);
+        }
+        return entry;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function validateAndDefine3Tier(word, allowOpenDict) {
+      const norm = normalizeWord(word);
+
+      // Tier 1: Built-in Dictionary
+      if (DICTIONARY_MAP.has(norm)) {
+        const entry = DICTIONARY_MAP.get(norm);
+        if (isAdjectivePos(entry.pos)) {
+          return { valid: false, reason: `“${norm}” là Tính từ — luật chơi cấm dùng Tính từ!` };
+        }
+        return { valid: true, entry };
+      }
+
+      // Check if it was in RAW_DICTIONARY as an Adjective
+      const rawAdj = RAW_DICTIONARY.find(([w, pos]) => normalizeWord(w) === norm && isAdjectivePos(pos));
+      if (rawAdj) {
+        return { valid: false, reason: `“${norm}” là Tính từ — luật chơi cấm dùng Tính từ!` };
+      }
+
+      if (!allowOpenDict) {
+        return { valid: false, reason: `Từ “${norm}” chưa có trong kho từ chuẩn!` };
+      }
+
+      // Tier 2: Wiktionary
+      const wikiEntry = await checkWiktionary(norm);
+      if (wikiEntry) {
+        if (isAdjectivePos(wikiEntry.pos)) {
+          return { valid: false, reason: `“${norm}” là Tính từ — luật chơi cấm dùng Tính từ!` };
+        }
+        return { valid: true, entry: wikiEntry };
+      }
+
+      // Tier 3: Gemini AI Referee
+      if (getGeminiApiKey()) {
+        try {
+          const aiRes = await validateWordWithGemini(norm);
+          if (aiRes) {
+            if (aiRes.isAdjective) {
+              return { valid: false, reason: `“${norm}” là Tính từ — luật chơi cấm dùng Tính từ!` };
+            }
+            if (aiRes.valid) {
+              return { valid: true, entry: aiRes.entry };
+            }
+            return { valid: false, reason: `AI xác nhận “${norm}” không phải từ tiếng Việt có nghĩa!` };
+          }
+        } catch (err) {
+          console.warn("Gemini AI error:", err.message);
+        }
+      }
+
+      return {
+        valid: false,
+        reason: getGeminiApiKey()
+          ? `Từ “${norm}” không có nghĩa hoặc không hợp lệ!`
+          : `Từ “${norm}” chưa có trong từ điển (Hãy thêm API AI để mở rộng kho từ)!`
+      };
+    }
+
+    // =========================================================================
+    // 4. UI & STATE HELPERS
+    // =========================================================================
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = "info") {
+      const container = $("toast-container");
+      const el = document.createElement("div");
+      const colors = {
+        info: "bg-slate-900 text-white",
+        success: "bg-emerald-600 text-white",
+        error: "bg-rose-600 text-white",
+        warn: "bg-amber-500 text-white"
+      };
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-2xl shadow-lg text-xs sm:text-sm font-bold text-center animate-pop pointer-events-auto`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transition = "opacity 0.25s";
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function setConnectionStatus(text, ok = true) {
+      const badge = $("conn-badge");
+      if (!badge) return;
+      badge.className = ok
+        ? "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold border border-emerald-200/70"
+        : "inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-700 text-xs font-semibold border border-amber-200/70";
+      badge.innerHTML = `<span class="w-2 h-2 rounded-full ${ok ? "bg-emerald-500 animate-pulse" : "bg-amber-500"}"></span> ${text}`;
+    }
+
+    function switchView(viewName) {
+      ["view-lobby", "view-room-lobby", "view-game", "view-gameover"].forEach(id => {
+        $(id).classList.add("hidden");
+      });
+      $(viewName).classList.remove("hidden");
+    }
+
+    function renderCurrentWord(word) {
+      const sylls = getSyllables(word);
+      const container = $("current-word-display");
+      container.innerHTML = sylls.map((s, idx) => {
+        const isLast = idx === sylls.length - 1;
+        return `<span class="px-4 py-2.5 rounded-2xl ${isLast
+          ? "bg-indigo-600 text-white shadow-md shadow-indigo-200 ring-4 ring-indigo-100"
+          : "bg-slate-100 text-slate-700"} text-2xl sm:text-4xl font-black tracking-tight animate-pop">${s}</span>`;
+      }).join("");
+      const lastSyll = sylls[sylls.length - 1] || "";
+      $("required-syllable-hint").textContent = `"${lastSyll.toUpperCase()}"`;
+      $("input-word").placeholder = `Bắt đầu bằng "${lastSyll}"...`;
+    }
+
+    function renderDictCard(entry, usedSet = new Set()) {
+      if (!entry) return;
+      $("dict-word-title").textContent = entry.word;
+      $("dict-word-pos").textContent = entry.pos || "Từ ghép";
+      $("dict-word-meaning").textContent = entry.meaning;
+      $("dict-word-example-box").textContent = entry.example ? `Ví dụ: “${entry.example}”` : "";
+      $("dict-source-badge").textContent = `Nguồn: ${entry.source || "Từ điển Tiếng Việt"}`;
+
+      const lastSyll = getSyllables(entry.word).slice(-1)[0];
+      const candidates = (PREFIX_INDEX.get(lastSyll) || []).filter(item => !usedSet.has(item.word));
+      $("remaining-branches-badge").textContent = candidates.length > 0
+        ? `Còn ${candidates.length}+ nhánh nối`
+        : "Nhánh hiếm / Cần AI";
+    }
+
+    function renderHistoryChain(historyArr) {
+      const list = $("word-history-list");
+      $("history-count").textContent = historyArr.length;
+      list.innerHTML = historyArr.map((item, idx) => {
+        const isLatest = idx === historyArr.length - 1;
+        return `
+          <button type="button" data-hist-idx="${idx}" class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+            isLatest
+              ? "bg-indigo-600 text-white shadow-xs"
+              : "bg-slate-100 hover:bg-sky-100 text-slate-700"
+          }">
+            <span class="opacity-60">#${idx + 1}</span>
+            <span>${item.word}</span>
+          </button>
+        `;
+      }).join("");
+
+      list.querySelectorAll("button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const idx = Number(btn.getAttribute("data-hist-idx"));
+          const item = historyArr[idx];
+          if (item) {
+            renderDictCard(item, getActiveUsedSet());
+            showToast(`Đã hiển thị nghĩa từ “${item.word}”`, "info");
+          }
+        });
+      });
+
+      list.scrollLeft = list.scrollWidth;
+    }
+
+    function updateTimerUI(timeLeft, totalTime) {
+      $("timer-seconds-text").textContent = `${Math.max(0, timeLeft).toFixed(1)}s`;
+      const pct = Math.max(0, Math.min(100, (timeLeft / totalTime) * 100));
+      const bar = $("timer-progress-bar");
+      bar.style.width = `${pct}%`;
+      if (pct < 25) {
+        bar.className = "h-full bg-rose-500 transition-all duration-100";
+      } else if (pct < 50) {
+        bar.className = "h-full bg-amber-500 transition-all duration-100";
+      } else {
+        bar.className = "h-full bg-gradient-to-r from-emerald-500 via-sky-500 to-indigo-600 transition-all duration-100";
+      }
+    }
+
+    function showInputError(msg) {
+      $("input-error-msg").textContent = msg;
+      const wrap = $("input-wrapper");
+      wrap.classList.remove("animate-shake");
+      void wrap.offsetWidth;
+      wrap.classList.add("animate-shake");
+    }
+
+    function clearInputError() {
+      $("input-error-msg").textContent = "";
+    }
+
+    function pickRandomStarterWord(usedSet = new Set()) {
+      const allEntries = Array.from(DICTIONARY_MAP.values()).filter(e => !usedSet.has(e.word) && !isAdjectivePos(e.pos));
+      const goodStarters = allEntries.filter(e => {
+        const last = getSyllables(e.word)[1];
+        const nextAvail = (PREFIX_INDEX.get(last) || []).filter(nx => !usedSet.has(nx.word) && nx.word !== e.word);
+        return nextAvail.length >= 2;
+      });
+      const pool = goodStarters.length > 0 ? goodStarters : allEntries;
+      if (pool.length === 0) return null;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    function getActiveUsedSet() {
+      if (gameMode === "solo" && soloState) return soloState.used;
+      if (gameMode === "multi" && multiState) return multiState.used;
+      return new Set();
+    }
+
+    // =========================================================================
+    // 5. SOLO MODE ENGINE
+    // =========================================================================
+    let gameMode = null; // "solo" | "multi"
+    let soloState = null;
+
+    function startSoloGame() {
+      gameMode = "solo";
+      const submode = $("solo-submode").value;
+      const difficulty = $("solo-difficulty").value;
+      const turnTime = Number($("solo-timer-setting").value) || 20;
+      const starter = pickRandomStarterWord(new Set());
+
+      soloState = {
+        submode,
+        difficulty,
+        turnTime,
+        timeLeft: turnTime,
+        timerId: null,
+        botTimeoutId: null,
+        turn: "player",
+        currentWord: starter.word,
+        used: new Set([starter.word]),
+        history: [starter],
+        playerScore: 0,
+        botScore: 0,
+        playerLives: 3,
+        botLives: 3,
+        hints: 3,
+        gameOver: false
+      };
+
+      $("game-mode-title").textContent = submode === "bot" ? `Đấu Bot (${difficulty === "easy" ? "Dễ" : difficulty === "hard" ? "Khó" : "Vừa"})` : "Tự luyện kỷ lục";
+      $("hint-count-label").textContent = soloState.hints;
+      $("btn-next-word").classList.remove("hidden");
+      $("btn-use-hint").classList.remove("hidden");
+      $("btn-pass-turn").classList.remove("hidden");
+
+      switchView("view-game");
+      renderSoloState();
+      startSoloTimer();
+      $("input-word").focus();
+    }
+
+    function renderSoloState() {
+      if (!soloState) return;
+      renderCurrentWord(soloState.currentWord);
+      renderDictCard(soloState.history[soloState.history.length - 1], soloState.used);
+      renderHistoryChain(soloState.history);
+
+      $("game-round-badge").textContent = `Chuỗi: ${soloState.history.length - 1}`;
+      const isPlayerTurn = soloState.turn === "player";
+      $("turn-indicator-text").textContent = isPlayerTurn ? "🟢 Đến lượt của bạn!" : "🤖 Bot AI đang suy nghĩ...";
+      $("turn-indicator-text").className = isPlayerTurn ? "text-xs font-semibold text-emerald-600 mt-0.5" : "text-xs font-semibold text-amber-600 mt-0.5";
+
+      $("input-word").disabled = !isPlayerTurn;
+      $("btn-submit-word").disabled = !isPlayerTurn;
+
+      const playerName = ($("input-player-name").value || "Bạn").trim();
+      if (soloState.submode === "bot") {
+        $("game-scoreboard").innerHTML = `
+          <div class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200/70 text-xs font-bold text-indigo-800">
+            👤 ${playerName}: ${soloState.playerScore}đ • ${"❤️".repeat(Math.max(0, soloState.playerLives))}
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700">
+            🤖 Bot AI: ${soloState.botScore}đ • ${"❤️".repeat(Math.max(0, soloState.botLives))}
+          </div>
+        `;
+      } else {
+        $("game-scoreboard").innerHTML = `
+          <div class="px-3 py-1.5 rounded-xl bg-indigo-50 border border-indigo-200/70 text-xs font-bold text-indigo-800">
+            🏆 Điểm: ${soloState.playerScore} • ${"❤️".repeat(Math.max(0, soloState.playerLives))}
+          </div>
+        `;
+      }
+    }
+
+    function startSoloTimer() {
+      if (soloState.timerId) clearInterval(soloState.timerId);
+      soloState.timerId = setInterval(() => {
+        if (!soloState || soloState.gameOver) return;
+        soloState.timeLeft = Math.max(0, +(soloState.timeLeft - 0.2).toFixed(1));
+        updateTimerUI(soloState.timeLeft, soloState.turnTime);
+
+        if (soloState.timeLeft <= 0) {
+          clearInterval(soloState.timerId);
+          playSound("error");
+          if (soloState.turn === "player") {
+            soloState.playerLives--;
+            if (soloState.playerLives <= 0) {
+              endSoloGame(false, "Bạn đã hết thời gian và hết mạng!");
+              return;
+            }
+            const nextStarter = pickRandomStarterWord(soloState.used);
+            if (nextStarter) {
+              soloState.currentWord = nextStarter.word;
+              soloState.used.add(nextStarter.word);
+              soloState.history.push(nextStarter);
+              showToast(`⏰ Hết giờ! Trừ 1 mạng & tự động đổi sang từ mới: “${nextStarter.word}”`, "warn");
+            } else {
+              showToast("⏰ Hết giờ! Bạn bị trừ 1 mạng.", "error");
+            }
+            soloState.turn = "player";
+            soloState.timeLeft = soloState.turnTime;
+            renderSoloState();
+            startSoloTimer();
+          }
+        }
+      }, 200);
+    }
+
+    function scheduleBotMove() {
+      if (!soloState || soloState.gameOver) return;
+      const delay = soloState.difficulty === "easy" ? 2600 : soloState.difficulty === "hard" ? 1100 : 1700;
+
+      soloState.botTimeoutId = setTimeout(async () => {
+        if (!soloState || soloState.gameOver || soloState.turn !== "bot") return;
+        const lastSyll = getSyllables(soloState.currentWord).slice(-1)[0];
+        const candidates = (PREFIX_INDEX.get(lastSyll) || []).filter(item => !soloState.used.has(item.word) && !isAdjectivePos(item.pos));
+
+        let chosen = null;
+        if (candidates.length > 0) {
+          if (soloState.difficulty === "hard") {
+            candidates.sort((a, b) => {
+              const aNext = (PREFIX_INDEX.get(getSyllables(a.word)[1]) || []).filter(x => !soloState.used.has(x.word)).length;
+              const bNext = (PREFIX_INDEX.get(getSyllables(b.word)[1]) || []).filter(x => !soloState.used.has(x.word)).length;
+              return aNext - bNext;
+            });
+            chosen = candidates[0];
+          } else {
+            chosen = candidates[Math.floor(Math.random() * candidates.length)];
+          }
+        } else if (getGeminiApiKey()) {
+          chosen = await findHintWithGemini(lastSyll, soloState.used);
+        }
+
+        if (!soloState || soloState.gameOver) return;
+
+        if (chosen && !soloState.used.has(chosen.word)) {
+          playSound("bot");
+          soloState.currentWord = chosen.word;
+          soloState.used.add(chosen.word);
+          soloState.history.push(chosen);
+          soloState.botScore += 10;
+          soloState.turn = "player";
+          soloState.timeLeft = soloState.turnTime;
+          renderSoloState();
+          startSoloTimer();
+          $("input-word").focus();
+        } else {
+          // Bot bí từ -> Bot mất 1 mạng và tự động chuyển từ mới
+          playSound("success");
+          soloState.botLives--;
+          if (soloState.botLives <= 0) {
+            endSoloGame(true, "Bot AI đã bí từ và hết mạng! Bạn chiến thắng!");
+            return;
+          }
+          const nextStarter = pickRandomStarterWord(soloState.used);
+          if (nextStarter) {
+            soloState.currentWord = nextStarter.word;
+            soloState.used.add(nextStarter.word);
+            soloState.history.push(nextStarter);
+            showToast(`🤖 Bot AI bí từ (-1 mạng)! Tự động đổi sang từ mới: “${nextStarter.word}”`, "success");
+          }
+          soloState.turn = "player";
+          soloState.timeLeft = soloState.turnTime;
+          renderSoloState();
+          startSoloTimer();
+          $("input-word").focus();
+        }
+      }, delay);
+    }
+
+    function endSoloGame(isWin, subtitle) {
+      if (!soloState) return;
+      soloState.gameOver = true;
+      if (soloState.timerId) clearInterval(soloState.timerId);
+      if (soloState.botTimeoutId) clearTimeout(soloState.botTimeoutId);
+      if (isWin) playSound("win");
+
+      $("gameover-emoji").textContent = isWin ? "🏆" : "🎯";
+      $("gameover-title").textContent = isWin ? "Chiến thắng xuất sắc!" : "Kết thúc lượt chơi!";
+      $("gameover-subtitle").textContent = subtitle;
+
+      const playerName = ($("input-player-name").value || "Bạn").trim();
+      $("gameover-rankings").innerHTML = `
+        <div class="flex items-center justify-between text-sm font-bold text-slate-800">
+          <span>👤 ${playerName}</span>
+          <span class="text-indigo-600">${soloState.playerScore} điểm</span>
+        </div>
+        ${soloState.submode === "bot" ? `
+        <div class="flex items-center justify-between text-sm font-bold text-slate-600">
+          <span>🤖 Bot AI</span>
+          <span>${soloState.botScore} điểm</span>
+        </div>` : ""}
+        <div class="pt-2 border-t border-slate-200 text-xs text-slate-500">
+          Tổng độ dài chuỗi từ đã nối: <strong>${soloState.history.length} từ</strong>
+        </div>
+      `;
+      switchView("view-gameover");
+    }
+
+    // =========================================================================
+    // 6. MULTIPLAYER ENGINE (MQTT WEBSOCKET RELAY + PEERJS + BROADCASTCHANNEL)
+    // =========================================================================
+    const MQTT_BROKER_URL = "wss://broker.emqx.io:8084/mqtt";
+    let mqttClient = null;
+    let peer = null;
+    let myPeerId = "U_" + Math.random().toString(36).substring(2, 10);
+    let isHost = false;
+    let currentRoomCode = "";
+    let hostConn = null;
+    let guestConns = new Map();
+    let multiState = null;
+    let multiTimerId = null;
+    let localChannel = null;
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      return code;
+    }
+
+    function cleanupNetwork() {
+      if (multiTimerId) {
+        clearInterval(multiTimerId);
+        multiTimerId = null;
+      }
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+        mqttClient = null;
+      }
+      if (peer) {
+        try { peer.destroy(); } catch (e) {}
+        peer = null;
+      }
+      if (localChannel) {
+        try { localChannel.close(); } catch (e) {}
+        localChannel = null;
+      }
+      guestConns.clear();
+      hostConn = null;
+    }
+
+    function getRoomTopic(code) {
+      return `noitu_vn_v2/room/${code}`;
+    }
+
+    function publishMqtt(code, payloadObj) {
+      if (mqttClient && mqttClient.connected) {
+        mqttClient.publish(getRoomTopic(code), JSON.stringify({ ...payloadObj, _sender: myPeerId }));
+      }
+      if (localChannel) {
+        try { localChannel.postMessage({ ...payloadObj, _sender: myPeerId }); } catch (e) {}
+      }
+    }
+
+    function broadcastState(extra = {}) {
+      if (!isHost || !multiState) return;
+      const syncPayload = {
+        type: "STATE_SYNC",
+        state: {
+          code: multiState.code,
+          mode: multiState.mode,
+          turnTime: multiState.turnTime,
+          timeLeft: multiState.timeLeft,
+          status: multiState.status,
+          players: multiState.players,
+          turnIndex: multiState.turnIndex,
+          currentWord: multiState.currentWord,
+          used: Array.from(multiState.used),
+          history: multiState.history
+        },
+        ...extra
+      };
+
+      publishMqtt(multiState.code, syncPayload);
+      guestConns.forEach(conn => {
+        if (conn && conn.open) {
+          try { conn.send(syncPayload); } catch (e) {}
+        }
+      });
+      renderMultiState();
+    }
+
+    function sendToHost(payloadObj) {
+      if (isHost) {
+        handleHostIncomingMessage(myPeerId, payloadObj);
+        return;
+      }
+      publishMqtt(currentRoomCode, { ...payloadObj, _fromId: myPeerId });
+      if (hostConn && hostConn.open) {
+        try { hostConn.send({ ...payloadObj, _fromId: myPeerId }); } catch (e) {}
+      }
+    }
+
+    function createMultiRoom() {
+      cleanupNetwork();
+      const playerName = ($("input-player-name").value || "Chủ phòng").trim();
+      const mode = $("multi-mode-setting").value;
+      const turnTime = Number($("multi-timer-setting").value) || 20;
+      const code = generateRoomCode();
+
+      isHost = true;
+      currentRoomCode = code;
+      gameMode = "multi";
+
+      multiState = {
+        code,
+        mode,
+        turnTime,
+        timeLeft: turnTime,
+        status: "lobby",
+        players: [{ id: myPeerId, name: playerName, score: 0, lives: 3, alive: true, isHost: true, hints: 3 }],
+        turnIndex: 0,
+        currentWord: "",
+        used: new Set(),
+        history: []
+      };
+
+      $("room-code-display").textContent = code;
+      $("room-mode-badge").textContent = mode === "turn" ? "Theo lượt (Sinh tồn)" : "Tranh nhanh (Tích điểm)";
+      $("btn-host-start-game").classList.remove("hidden");
+      $("room-wait-hint").textContent = "Bạn là Chủ phòng. Hãy chia sẻ mã 4 ký tự hoặc link mời cho bạn bè!";
+      switchView("view-room-lobby");
+      renderMultiState();
+
+      // 1. Local BroadcastChannel (cùng trình duyệt)
+      try {
+        localChannel = new BroadcastChannel(`noitu_local_${code}`);
+        localChannel.onmessage = (ev) => {
+          const msg = ev.data;
+          if (!msg || msg._sender === myPeerId) return;
+          handleHostIncomingMessage(msg._fromId || msg._sender, msg);
+        };
+      } catch (e) {}
+
+      // 2. MQTT WebSocket Relay (xuyên mọi Wi-Fi / 4G / GitHub Pages)
+      setConnectionStatus("Đang kết nối phòng...", false);
+      try {
+        mqttClient = mqtt.connect(MQTT_BROKER_URL, {
+          clientId: "nt_host_" + Math.random().toString(36).substring(2, 10),
+          clean: true,
+          reconnectPeriod: 2000
+        });
+
+        mqttClient.on("connect", () => {
+          mqttClient.subscribe(getRoomTopic(code), () => {
+            setConnectionStatus(`Online • Phòng ${code}`, true);
+            showToast(`Đã tạo phòng Online ${code}! Mời bạn bè vào chơi ngay.`, "success");
+          });
+        });
+
+        mqttClient.on("message", (_topic, messageBuf) => {
+          try {
+            const msg = JSON.parse(messageBuf.toString());
+            if (!msg || msg._sender === myPeerId) return;
+            handleHostIncomingMessage(msg._fromId || msg._sender, msg);
+          } catch (e) {}
+        });
+
+        mqttClient.on("error", () => {
+          setConnectionStatus(`Phòng ${code}`, true);
+        });
+      } catch (e) {}
+
+      // 3. PeerJS Backup
+      try {
+        peer = new Peer(`noitu_room_${code}`, {
+          config: {
+            iceServers: [
+              { urls: "stun:stun.l.google.com:19302" },
+              { urls: "stun:stun1.l.google.com:19302" }
+            ]
+          }
+        });
+        peer.on("connection", (conn) => {
+          conn.on("data", (data) => {
+            if (data && data.type === "JOIN_REQUEST") {
+              guestConns.set(data._fromId || conn.peer, conn);
+            }
+            handleHostIncomingMessage(data._fromId || conn.peer, data);
+          });
+        });
+      } catch (e) {}
+    }
+
+    function joinMultiRoom() {
+      const rawCode = ($("input-room-code").value || "").trim().toUpperCase();
+      if (rawCode.length < 4) {
+        showToast("Vui lòng nhập đúng mã phòng 4 ký tự!", "error");
+        return;
+      }
+
+      cleanupNetwork();
+      const playerName = ($("input-player-name").value || "Người chơi").trim();
+      isHost = false;
+      currentRoomCode = rawCode;
+      gameMode = "multi";
+
+      showToast(`Đang tìm phòng ${rawCode}...`, "info");
+      setConnectionStatus(`Đang vào ${rawCode}...`, false);
+
+      let joined = false;
+      const joinTimer = setTimeout(() => {
+        if (!joined) {
+          showToast(`Không tìm thấy phòng ${rawCode}. Hãy kiểm tra đúng mã 4 chữ và đảm bảo Chủ phòng đang mở trang.`, "error");
+          setConnectionStatus("Sẵn sàng", true);
+        }
+      }, 9000);
+
+      const handleGuestMessage = (msg) => {
+        if (!msg || msg._sender === myPeerId) return;
+        if (msg.targetId && msg.targetId !== myPeerId) return;
+
+        if (msg.type === "STATE_SYNC") {
+          if (!joined) {
+            joined = true;
+            clearTimeout(joinTimer);
+            setConnectionStatus(`Online • Phòng ${rawCode}`, true);
+            showToast(`Đã vào phòng ${rawCode}!`, "success");
+          }
+          const s = msg.state;
+          multiState = {
+            ...s,
+            used: new Set(s.used || [])
+          };
+          if (msg.toast) showToast(msg.toast.msg, msg.toast.type || "info");
+          if (multiState.status === "lobby") {
+            $("room-code-display").textContent = multiState.code;
+            $("room-mode-badge").textContent = multiState.mode === "turn" ? "Theo lượt (Sinh tồn)" : "Tranh nhanh (Tích điểm)";
+            $("btn-host-start-game").classList.add("hidden");
+            $("room-wait-hint").textContent = "Đang chờ Chủ phòng bắt đầu ván đấu...";
+            switchView("view-room-lobby");
+          } else if (multiState.status === "playing") {
+            switchView("view-game");
+          } else if (multiState.status === "ended") {
+            renderMultiGameOver();
+          }
+          renderMultiState();
+        } else if (msg.type === "WORD_RESULT") {
+          if (msg.ok) {
+            playSound("success");
+            clearInputError();
+            $("input-word").value = "";
+          } else {
+            playSound("error");
+            showInputError(msg.error || "Từ không hợp lệ!");
+          }
+        } else if (msg.type === "HINT_RESULT") {
+          $("btn-use-hint").disabled = false;
+          if (msg.word) {
+            $("input-word").value = msg.word;
+            $("input-word").focus();
+            showToast(`💡 Gợi ý: “${msg.word}” — ${msg.meaning}`, "info");
+          } else {
+            showToast("Chưa tìm thấy từ gợi ý phù hợp!", "warn");
+          }
+        } else if (msg.type === "KICKED") {
+          clearTimeout(joinTimer);
+          cleanupNetwork();
+          gameMode = null;
+          multiState = null;
+          setConnectionStatus("Sẵn sàng", true);
+          switchView("view-lobby");
+          showToast("Bạn đã bị Chủ phòng mời khỏi phòng!", "error");
+        } else if (msg.type === "REJECT_JOIN") {
+          clearTimeout(joinTimer);
+          cleanupNetwork();
+          setConnectionStatus("Sẵn sàng", true);
+          showToast(msg.reason || "Không thể vào phòng!", "error");
+        }
+      };
+
+      // 1. Local BroadcastChannel
+      try {
+        localChannel = new BroadcastChannel(`noitu_local_${rawCode}`);
+        localChannel.onmessage = (ev) => handleGuestMessage(ev.data);
+        localChannel.postMessage({ type: "JOIN_REQUEST", _sender: myPeerId, _fromId: myPeerId, name: playerName });
+      } catch (e) {}
+
+      // 2. MQTT WebSocket Relay
+      try {
+        mqttClient = mqtt.connect(MQTT_BROKER_URL, {
+          clientId: "nt_guest_" + Math.random().toString(36).substring(2, 10),
+          clean: true,
+          reconnectPeriod: 2000
+        });
+
+        mqttClient.on("connect", () => {
+          mqttClient.subscribe(getRoomTopic(rawCode), () => {
+            publishMqtt(rawCode, { type: "JOIN_REQUEST", _fromId: myPeerId, name: playerName });
+          });
+        });
+
+        mqttClient.on("message", (_topic, messageBuf) => {
+          try {
+            handleGuestMessage(JSON.parse(messageBuf.toString()));
+          } catch (e) {}
+        });
+      } catch (e) {}
+
+      // 3. PeerJS Backup
+      try {
+        peer = new Peer({
+          config: {
+            iceServers: [
+              { urls: "stun:stun.l.google.com:19302" },
+              { urls: "stun:stun1.l.google.com:19302" }
+            ]
+          }
+        });
+        peer.on("open", () => {
+          const conn = peer.connect(`noitu_room_${rawCode}`, { reliable: true });
+          conn.on("open", () => {
+            hostConn = conn;
+            conn.send({ type: "JOIN_REQUEST", _fromId: myPeerId, name: playerName });
+          });
+          conn.on("data", handleGuestMessage);
+        });
+      } catch (e) {}
+    }
+
+    function sendTargetedToGuest(guestId, payload) {
+      publishMqtt(currentRoomCode, { ...payload, targetId: guestId });
+      const conn = guestConns.get(guestId);
+      if (conn && conn.open) {
+        try { conn.send({ ...payload, targetId: guestId }); } catch (e) {}
+      }
+    }
+
+    async function handleHostIncomingMessage(senderId, msg) {
+      if (!isHost || !multiState || !msg) return;
+
+      if (msg.type === "JOIN_REQUEST") {
+        if (multiState.status !== "lobby") {
+          sendTargetedToGuest(senderId, { type: "REJECT_JOIN", reason: "Phòng đã bắt đầu ván đấu!" });
+          return;
+        }
+        if (multiState.players.length >= 20) {
+          sendTargetedToGuest(senderId, { type: "REJECT_JOIN", reason: "Phòng đã đủ 20 người!" });
+          return;
+        }
+        const existing = multiState.players.find(p => p.id === senderId);
+        if (!existing) {
+          multiState.players.push({
+            id: senderId,
+            name: (msg.name || "Người chơi").slice(0, 18),
+            score: 0,
+            lives: 3,
+            alive: true,
+            isHost: false,
+            hints: 3
+          });
+        }
+        broadcastState({ toast: { msg: `👋 ${msg.name || "Người chơi"} đã vào phòng!`, type: "info" } });
+      } else if (msg.type === "SUBMIT_WORD") {
+        await processMultiWordOnHost(senderId, msg.word);
+      } else if (msg.type === "SKIP_WORD") {
+        performMultiSkipWord(senderId);
+      } else if (msg.type === "PASS_TURN") {
+        performMultiPassTurn(senderId);
+      } else if (msg.type === "REQUEST_HINT") {
+        await handleHostHintRequest(senderId);
+      } else if (msg.type === "LEAVE_ROOM") {
+        multiState.players = multiState.players.filter(p => p.id !== senderId);
+        guestConns.delete(senderId);
+        broadcastState({ toast: { msg: "Một người chơi đã rời phòng.", type: "warn" } });
+      }
+    }
+
+    function kickPlayerFromRoom(targetId) {
+      if (!isHost || !multiState || targetId === myPeerId) return;
+      const target = multiState.players.find(p => p.id === targetId);
+      if (!target) return;
+
+      sendTargetedToGuest(targetId, { type: "KICKED" });
+      multiState.players = multiState.players.filter(p => p.id !== targetId);
+      guestConns.delete(targetId);
+      broadcastState({ toast: { msg: `🚫 Chủ phòng đã mời ${target.name} khỏi phòng.`, type: "warn" } });
+    }
+
+    function startMultiGameOnHost() {
+      if (!isHost || !multiState) return;
+      const starter = pickRandomStarterWord(new Set());
+      multiState.status = "playing";
+      multiState.turnIndex = 0;
+      multiState.timeLeft = multiState.turnTime;
+      multiState.currentWord = starter.word;
+      multiState.used = new Set([starter.word]);
+      multiState.history = [starter];
+      multiState.players.forEach(p => {
+        p.score = 0;
+        p.lives = 3;
+        p.alive = true;
+        p.hints = 3;
+      });
+
+      switchView("view-game");
+      broadcastState({ toast: { msg: "🚀 Trận đấu bắt đầu!", type: "success" } });
+      startMultiTimerOnHost();
+    }
+
+    function startMultiTimerOnHost() {
+      if (!isHost) return;
+      if (multiTimerId) clearInterval(multiTimerId);
+      let tickCount = 0;
+
+      multiTimerId = setInterval(() => {
+        if (!multiState || multiState.status !== "playing") return;
+        multiState.timeLeft = Math.max(0, +(multiState.timeLeft - 0.2).toFixed(1));
+        updateTimerUI(multiState.timeLeft, multiState.turnTime);
+        tickCount++;
+
+        if (tickCount % 5 === 0) {
+          broadcastState();
+        }
+
+        if (multiState.timeLeft <= 0) {
+          if (multiState.mode === "turn") {
+            const alive = multiState.players.filter(p => p.alive);
+            const currP = alive[multiState.turnIndex % alive.length];
+            let toastMsg = "";
+            if (currP) {
+              currP.lives--;
+              if (currP.lives <= 0) {
+                currP.alive = false;
+                toastMsg = `💀 ${currP.name} hết giờ và đã bị loại!`;
+              } else {
+                toastMsg = `⏰ ${currP.name} hết giờ (-1 tim)!`;
+              }
+            }
+            const stillAlive = multiState.players.filter(p => p.alive);
+            if (stillAlive.length <= 1) {
+              endMultiGame(stillAlive[0] ? `${stillAlive[0].name} chiến thắng chung cuộc!` : "Tất cả người chơi đã hết mạng!");
+              return;
+            }
+            // Tự động chuyển sang từ mới chưa dùng để tránh kẹt từ khó
+            const nextStarter = pickRandomStarterWord(multiState.used);
+            if (nextStarter) {
+              multiState.currentWord = nextStarter.word;
+              multiState.used.add(nextStarter.word);
+              multiState.history.push(nextStarter);
+              toastMsg += ` Tự động đổi sang từ mới: “${nextStarter.word}”`;
+            }
+            multiState.turnIndex = (multiState.turnIndex + 1) % stillAlive.length;
+            multiState.timeLeft = multiState.turnTime;
+            broadcastState({ toast: { msg: toastMsg, type: "warn" } });
+          } else {
+            // Chế độ Tranh nhanh: hết giờ tự động chuyển sang từ mới
+            const nextStarter = pickRandomStarterWord(multiState.used);
+            if (nextStarter) {
+              multiState.currentWord = nextStarter.word;
+              multiState.used.add(nextStarter.word);
+              multiState.history.push(nextStarter);
+              multiState.timeLeft = multiState.turnTime;
+              broadcastState({ toast: { msg: `⏰ Không ai trả lời kịp! Tự động chuyển sang từ mới: “${nextStarter.word}”`, type: "info" } });
+            } else {
+              endMultiGame("Đã dùng hết kho từ vựng!");
+            }
+          }
+        }
+      }, 200);
+    }
+
+    async function processMultiWordOnHost(senderId, rawWord) {
+      if (!isHost || !multiState || multiState.status !== "playing") return;
+      const player = multiState.players.find(p => p.id === senderId);
+      if (!player || !player.alive) return;
+
+      if (multiState.mode === "turn") {
+        const alive = multiState.players.filter(p => p.alive);
+        const currP = alive[multiState.turnIndex % alive.length];
+        if (!currP || currP.id !== senderId) {
+          sendTargetedToGuest(senderId, { type: "WORD_RESULT", ok: false, error: "Chưa đến lượt của bạn!" });
+          return;
+        }
+      }
+
+      const norm = normalizeWord(rawWord);
+      const sylls = getSyllables(norm);
+      const requiredSyll = getSyllables(multiState.currentWord).slice(-1)[0];
+
+      let errMsg = "";
+      if (sylls.length !== 2) errMsg = "Từ nối phải có đúng 2 tiếng!";
+      else if (sylls[0] !== requiredSyll) errMsg = `Từ phải bắt đầu bằng tiếng “${requiredSyll.toUpperCase()}”!`;
+      else if (multiState.used.has(norm)) errMsg = `Từ “${norm}” đã được dùng trước đó rồi!`;
+
+      if (errMsg) {
+        if (senderId === myPeerId) {
+          playSound("error");
+          showInputError(errMsg);
+        } else {
+          sendTargetedToGuest(senderId, { type: "WORD_RESULT", ok: false, error: errMsg });
+        }
+        return;
+      }
+
+      const allowOpen = $("toggle-open-dict").checked;
+      const check = await validateAndDefine3Tier(norm, allowOpen);
+
+      if (!check.valid) {
+        if (senderId === myPeerId) {
+          playSound("error");
+          showInputError(check.reason);
+        } else {
+          sendTargetedToGuest(senderId, { type: "WORD_RESULT", ok: false, error: check.reason });
+        }
+        return;
+      }
+
+      // Kiểm tra lặp từ một lần nữa sau async
+      if (multiState.used.has(norm)) {
+        const dupMsg = `Từ “${norm}” vừa được người khác nối trước!`;
+        if (senderId === myPeerId) showInputError(dupMsg);
+        else sendTargetedToGuest(senderId, { type: "WORD_RESULT", ok: false, error: dupMsg });
+        return;
+      }
+
+      // Hợp lệ -> Cập nhật trạng thái phòng
+      multiState.currentWord = norm;
+      multiState.used.add(norm);
+      multiState.history.push(check.entry);
+      player.score += 10;
+
+      if (multiState.mode === "turn") {
+        const alive = multiState.players.filter(p => p.alive);
+        multiState.turnIndex = (multiState.turnIndex + 1) % alive.length;
+      }
+      multiState.timeLeft = multiState.turnTime;
+
+      if (senderId === myPeerId) {
+        playSound("success");
+        clearInputError();
+        $("input-word").value = "";
+      } else {
+        sendTargetedToGuest(senderId, { type: "WORD_RESULT", ok: true });
+      }
+
+      broadcastState({ toast: { msg: `✨ ${player.name} nối từ “${norm}” (+10đ)`, type: "success" } });
+    }
+
+    function performMultiSkipWord(senderId) {
+      if (!isHost || !multiState || multiState.status !== "playing") return;
+      const requester = multiState.players.find(p => p.id === senderId);
+      if (!requester) return;
+
+      if (multiState.mode === "turn" && senderId !== myPeerId) {
+        const alive = multiState.players.filter(p => p.alive);
+        const currP = alive[multiState.turnIndex % alive.length];
+        if (!currP || currP.id !== senderId) return;
+      }
+
+      const nextStarter = pickRandomStarterWord(multiState.used);
+      if (!nextStarter) {
+        broadcastState({ toast: { msg: "Đã hết từ mới trong kho từ điển!", type: "warn" } });
+        return;
+      }
+
+      multiState.currentWord = nextStarter.word;
+      multiState.used.add(nextStarter.word);
+      multiState.history.push(nextStarter);
+      multiState.timeLeft = multiState.turnTime;
+
+      broadcastState({ toast: { msg: `⏭️ ${requester.name} đã đổi sang từ mới: “${nextStarter.word}”`, type: "info" } });
+    }
+
+    function performMultiPassTurn(senderId) {
+      if (!isHost || !multiState || multiState.status !== "playing") return;
+      const player = multiState.players.find(p => p.id === senderId);
+      if (!player || !player.alive) return;
+
+      if (multiState.mode === "turn") {
+        const alive = multiState.players.filter(p => p.alive);
+        const currP = alive[multiState.turnIndex % alive.length];
+        if (!currP || currP.id !== senderId) return;
+
+        player.lives--;
+        let msg = `🏳️ ${player.name} bỏ lượt (-1 tim)!`;
+        if (player.lives <= 0) {
+          player.alive = false;
+          msg = `💀 ${player.name} bỏ lượt và đã hết mạng!`;
+        }
+        const stillAlive = multiState.players.filter(p => p.alive);
+        if (stillAlive.length <= 1) {
+          endMultiGame(stillAlive[0] ? `${stillAlive[0].name} chiến thắng chung cuộc!` : "Tất cả người chơi đã hết mạng!");
+          return;
+        }
+        const nextStarter = pickRandomStarterWord(multiState.used);
+        if (nextStarter) {
+          multiState.currentWord = nextStarter.word;
+          multiState.used.add(nextStarter.word);
+          multiState.history.push(nextStarter);
+          msg += ` Đổi sang từ mới: “${nextStarter.word}”`;
+        }
+        multiState.turnIndex = (multiState.turnIndex + 1) % stillAlive.length;
+        multiState.timeLeft = multiState.turnTime;
+        broadcastState({ toast: { msg, type: "warn" } });
+      } else {
+        performMultiSkipWord(senderId);
+      }
+    }
+
+    async function handleHostHintRequest(senderId) {
+      if (!isHost || !multiState || multiState.status !== "playing") return;
+      const player = multiState.players.find(p => p.id === senderId);
+      if (!player || player.hints <= 0) return;
+
+      const lastSyll = getSyllables(multiState.currentWord).slice(-1)[0];
+      const localCandidates = (PREFIX_INDEX.get(lastSyll) || []).filter(x => !multiState.used.has(x.word) && !isAdjectivePos(x.pos));
+      let chosen = localCandidates[0] || null;
+
+      if (!chosen && getGeminiApiKey()) {
+        chosen = await findHintWithGemini(lastSyll, multiState.used);
+      }
+
+      if (chosen) {
+        player.hints--;
+        broadcastState();
+        if (senderId === myPeerId) {
+          $("btn-use-hint").disabled = false;
+          $("input-word").value = chosen.word;
+          $("input-word").focus();
+          showToast(`💡 Gợi ý: “${chosen.word}” — ${chosen.meaning}`, "info");
+        } else {
+          sendTargetedToGuest(senderId, { type: "HINT_RESULT", word: chosen.word, meaning: chosen.meaning });
+        }
+      } else {
+        if (senderId === myPeerId) {
+          $("btn-use-hint").disabled = false;
+          showToast("Chưa tìm thấy từ gợi ý phù hợp!", "warn");
+        } else {
+          sendTargetedToGuest(senderId, { type: "HINT_RESULT", word: null });
+        }
+      }
+    }
+
+    function endMultiGame(subtitle) {
+      if (!multiState) return;
+      multiState.status = "ended";
+      if (multiTimerId) clearInterval(multiTimerId);
+      broadcastState();
+      renderMultiGameOver(subtitle);
+    }
+
+    function renderMultiGameOver(customSubtitle = "") {
+      if (!multiState) return;
+      playSound("win");
+      const sorted = [...multiState.players].sort((a, b) => b.score - a.score);
+      const top = sorted[0];
+
+      $("gameover-emoji").textContent = "🏆";
+      $("gameover-title").textContent = top ? `${top.name} dẫn đầu bảng!` : "Kết thúc ván đấu!";
+      $("gameover-subtitle").textContent = customSubtitle || `Chuỗi từ đạt ${multiState.history.length} từ.`;
+
+      $("gameover-rankings").innerHTML = sorted.map((p, idx) => `
+        <div class="flex items-center justify-between text-sm font-bold ${idx === 0 ? "text-indigo-700" : "text-slate-700"}">
+          <span>#${idx + 1} ${p.name} ${p.id === myPeerId ? "(Bạn)" : ""}</span>
+          <span>${p.score} điểm</span>
+        </div>
+      `).join("");
+      switchView("view-gameover");
+    }
+
+    function renderMultiState() {
+      if (!multiState) return;
+
+      if (multiState.status === "lobby") {
+        $("room-player-count").textContent = multiState.players.length;
+        $("room-players-list").innerHTML = multiState.players.map(p => `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+            <div class="flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl ${p.isHost ? "bg-indigo-600 text-white" : "bg-emerald-100 text-emerald-700"} font-extrabold flex items-center justify-center text-sm">
+                ${(p.name[0] || "P").toUpperCase()}
+              </div>
+              <div>
+                <p class="text-sm font-bold text-slate-800">${p.name} ${p.id === myPeerId ? "<span class='text-xs text-indigo-600'>(Bạn)</span>" : ""}</p>
+                <p class="text-[11px] font-semibold text-slate-400">${p.isHost ? "👑 Chủ phòng" : "Thành viên"}</p>
+              </div>
+            </div>
+            ${isHost && !p.isHost ? `
+              <button type="button" data-kick-id="${p.id}" class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold border border-rose-200 transition">
+                ✕ Kích
+              </button>
+            ` : ""}
+          </div>
+        `).join("");
+
+        $("room-players-list").querySelectorAll("[data-kick-id]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            kickPlayerFromRoom(btn.getAttribute("data-kick-id"));
+          });
+        });
+        return;
+      }
+
+      if (multiState.status === "playing") {
+        renderCurrentWord(multiState.currentWord);
+        renderDictCard(multiState.history[multiState.history.length - 1], multiState.used);
+        renderHistoryChain(multiState.history);
+        updateTimerUI(multiState.timeLeft, multiState.turnTime);
+
+        $("game-mode-title").textContent = `Phòng ${multiState.code} (${multiState.mode === "turn" ? "Theo lượt" : "Tranh nhanh"})`;
+        $("game-round-badge").textContent = `Chuỗi: ${multiState.history.length - 1}`;
+
+        const me = multiState.players.find(p => p.id === myPeerId);
+        $("hint-count-label").textContent = me ? me.hints : 0;
+
+        let canType = false;
+        if (multiState.mode === "speed") {
+          canType = Boolean(me && me.alive);
+          $("turn-indicator-text").textContent = "⚡ Chế độ Tranh nhanh — Ai nối đúng trước ghi điểm!";
+          $("turn-indicator-text").className = "text-xs font-semibold text-indigo-600 mt-0.5";
+        } else {
+          const alive = multiState.players.filter(p => p.alive);
+          const currP = alive[multiState.turnIndex % alive.length];
+          canType = Boolean(currP && currP.id === myPeerId);
+          $("turn-indicator-text").textContent = canType
+            ? "🟢 ĐẾN LƯỢT CỦA BẠN!"
+            : `⏳ Đang chờ lượt của ${currP ? currP.name : "..."}`;
+          $("turn-indicator-text").className = canType
+            ? "text-xs font-semibold text-emerald-600 mt-0.5"
+            : "text-xs font-semibold text-amber-600 mt-0.5";
+        }
+
+        $("input-word").disabled = !canType;
+        $("btn-submit-word").disabled = !canType;
+        $("btn-next-word").classList.toggle("hidden", !(isHost || canType));
+        $("btn-use-hint").classList.toggle("hidden", !canType);
+        $("btn-pass-turn").classList.toggle("hidden", !canType);
+
+        $("game-scoreboard").innerHTML = multiState.players.map(p => `
+          <div class="px-2.5 py-1 rounded-xl border text-xs font-bold ${
+            !p.alive
+              ? "bg-slate-100 border-slate-200 text-slate-400 line-through"
+              : p.id === myPeerId
+                ? "bg-indigo-50 border-indigo-200 text-indigo-800"
+                : "bg-white border-slate-200 text-slate-700"
+          }">
+            ${p.name}: ${p.score}đ ${multiState.mode === "turn" ? "• " + "❤️".repeat(Math.max(0, p.lives)) : ""}
+          </div>
+        `).join("");
+      }
+    }
+
+    // =========================================================================
+    // 7. WORD SUBMISSION, SKIP WORD, HINT & PASS HANDLERS
+    // =========================================================================
+    async function handleWordSubmit(e) {
+      e.preventDefault();
+      clearInputError();
+      const raw = $("input-word").value;
+      const norm = normalizeWord(raw);
+      if (!norm) return;
+
+      if (gameMode === "multi") {
+        $("btn-submit-word").disabled = true;
+        sendToHost({ type: "SUBMIT_WORD", word: norm });
+        setTimeout(() => {
+          if (multiState && multiState.status === "playing") renderMultiState();
+        }, 500);
+        return;
+      }
+
+      if (!soloState || soloState.gameOver || soloState.turn !== "player") return;
+      const sylls = getSyllables(norm);
+      const requiredSyll = getSyllables(soloState.currentWord).slice(-1)[0];
+
+      if (sylls.length !== 2) {
+        playSound("error");
+        showInputError("Từ nối phải là từ ghép gồm đúng 2 tiếng!");
+        return;
+      }
+      if (sylls[0] !== requiredSyll) {
+        playSound("error");
+        showInputError(`Từ nối phải bắt đầu bằng tiếng “${requiredSyll.toUpperCase()}”!`);
+        return;
+      }
+      if (soloState.used.has(norm)) {
+        playSound("error");
+        showInputError(`Từ “${norm}” đã được sử dụng trong ván này rồi!`);
+        return;
+      }
+
+      $("btn-submit-word").disabled = true;
+      $("btn-submit-word").textContent = "Đang tra...";
+      const allowOpen = $("toggle-open-dict").checked;
+      const result = await validateAndDefine3Tier(norm, allowOpen);
+      $("btn-submit-word").disabled = false;
+      $("btn-submit-word").textContent = "Gửi ↵";
+
+      if (!result.valid) {
+        playSound("error");
+        showInputError(result.reason);
+        return;
+      }
+
+      playSound("success");
+      $("input-word").value = "";
+      soloState.currentWord = norm;
+      soloState.used.add(norm);
+      soloState.history.push(result.entry);
+      soloState.playerScore += 10 + Math.ceil(soloState.timeLeft / 4);
+
+      if (soloState.submode === "bot") {
+        soloState.turn = "bot";
+        soloState.timeLeft = soloState.turnTime;
+        renderSoloState();
+        scheduleBotMove();
+      } else {
+        soloState.timeLeft = soloState.turnTime;
+        renderSoloState();
+        startSoloTimer();
+        $("input-word").focus();
+      }
+    }
+
+    function handleSkipToNextWord() {
+      if (gameMode === "solo" && soloState && !soloState.gameOver) {
+        const nextStarter = pickRandomStarterWord(soloState.used);
+        if (!nextStarter) {
+          showToast("Đã dùng hết kho từ mới!", "warn");
+          return;
+        }
+        soloState.currentWord = nextStarter.word;
+        soloState.used.add(nextStarter.word);
+        soloState.history.push(nextStarter);
+        soloState.timeLeft = soloState.turnTime;
+        clearInputError();
+        $("input-word").value = "";
+        renderSoloState();
+        startSoloTimer();
+        showToast(`⏭️ Đã đổi sang từ mới: “${nextStarter.word}”`, "info");
+        $("input-word").focus();
+      } else if (gameMode === "multi" && multiState && multiState.status === "playing") {
+        clearInputError();
+        $("input-word").value = "";
+        sendToHost({ type: "SKIP_WORD" });
+      }
+    }
+
+    async function useHint() {
+      if (gameMode === "solo" && soloState && !soloState.gameOver && soloState.turn === "player") {
+        if (soloState.hints <= 0) {
+          showToast("Bạn đã dùng hết lượt gợi ý!", "warn");
+          return;
+        }
+        $("btn-use-hint").disabled = true;
+        const lastSyll = getSyllables(soloState.currentWord).slice(-1)[0];
+        const candidates = (PREFIX_INDEX.get(lastSyll) || []).filter(x => !soloState.used.has(x.word) && !isAdjectivePos(x.pos));
+        let chosen = candidates[Math.floor(Math.random() * candidates.length)] || null;
+
+        if (!chosen && getGeminiApiKey()) {
+          chosen = await findHintWithGemini(lastSyll, soloState.used);
+        }
+        $("btn-use-hint").disabled = false;
+
+        if (chosen) {
+          soloState.hints--;
+          $("hint-count-label").textContent = soloState.hints;
+          $("input-word").value = chosen.word;
+          $("input-word").focus();
+          showToast(`💡 Gợi ý: “${chosen.word}” — ${chosen.meaning}`, "info");
+        } else {
+          showToast("Không còn từ gợi ý phù hợp! Hãy bấm ⏭️ Từ mới.", "warn");
+        }
+      } else if (gameMode === "multi" && multiState && multiState.status === "playing") {
+        const me = multiState.players.find(p => p.id === myPeerId);
+        if (!me || me.hints <= 0) {
+          showToast("Bạn đã dùng hết lượt gợi ý!", "warn");
+          return;
+        }
+        $("btn-use-hint").disabled = true;
+        sendToHost({ type: "REQUEST_HINT" });
+      }
+    }
+
+    function handlePassTurn() {
+      if (gameMode === "solo" && soloState && !soloState.gameOver && soloState.turn === "player") {
+        playSound("error");
+        soloState.playerLives--;
+        if (soloState.playerLives <= 0) {
+          endSoloGame(false, "Bạn đã bỏ lượt và hết mạng!");
+          return;
+        }
+        const nextStarter = pickRandomStarterWord(soloState.used);
+        if (nextStarter) {
+          soloState.currentWord = nextStarter.word;
+          soloState.used.add(nextStarter.word);
+          soloState.history.push(nextStarter);
+          showToast(`🏳️ Bỏ lượt (-1 mạng)! Đổi sang từ mới: “${nextStarter.word}”`, "warn");
+        }
+        soloState.timeLeft = soloState.turnTime;
+        renderSoloState();
+        startSoloTimer();
+      } else if (gameMode === "multi" && multiState && multiState.status === "playing") {
+        sendToHost({ type: "PASS_TURN" });
+      }
+    }
+
+    // =========================================================================
+    // 8. DICTIONARY MODAL & INITIALIZATION
+    // =========================================================================
+    function renderDictSearchResults(query = "") {
+      const q = normalizeWord(query);
+      const list = $("dict-search-results");
+      const all = Array.from(DICTIONARY_MAP.values());
+      const filtered = q
+        ? all.filter(item => item.word.includes(q) || item.meaning.toLowerCase().includes(q))
+        : all.slice(0, 30);
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<p class="text-center text-xs text-slate-400 py-6">Không tìm thấy từ “${query}” trong kho từ sẵn có.</p>`;
+        return;
+      }
+
+      list.innerHTML = filtered.slice(0, 40).map(item => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-extrabold text-sm text-slate-900 capitalize">${item.word}</span>
+            <span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-700 text-[10px] font-bold">${item.pos}</span>
+          </div>
+          <p class="text-xs text-slate-600">${item.meaning}</p>
+        </div>
+      `).join("");
+    }
+
+    window.onload = function () {
+      $("dict-count-label").textContent = `${DICTIONARY_MAP.size} từ`;
+      updateAiStatusUI();
+
+      // Saved Player Name
+      const savedName = localStorage.getItem("noitu_player_name");
+      if (savedName) {
+        $("input-player-name").value = savedName;
+        $("player-avatar-preview").textContent = (savedName[0] || "B").toUpperCase();
+      }
+      $("input-player-name").addEventListener("input", (e) => {
+        const val = e.target.value.trim();
+        localStorage.setItem("noitu_player_name", val);
+        $("player-avatar-preview").textContent = (val[0] || "B").toUpperCase();
+      });
+
+      // Check URL ?room=XXXX parameter
+      const params = new URLSearchParams(window.location.search);
+      const roomFromUrl = params.get("room");
+      if (roomFromUrl) {
+        $("input-room-code").value = roomFromUrl.toUpperCase().slice(0, 6);
+      }
+
+      // Navigation & Sound
+      $("btn-home-logo").addEventListener("click", () => {
+        if (soloState?.timerId) clearInterval(soloState.timerId);
+        if (soloState?.botTimeoutId) clearTimeout(soloState.botTimeoutId);
+        cleanupNetwork();
+        gameMode = null;
+        switchView("view-lobby");
+      });
+
+      $("btn-toggle-sound").addEventListener("click", () => {
+        soundEnabled = !soundEnabled;
+        $("sound-icon").textContent = soundEnabled ? "🔊" : "🔇";
+        showToast(soundEnabled ? "Đã bật âm thanh" : "Đã tắt âm thanh", "info");
+      });
+
+      // Solo & Multiplayer Controls
+      $("btn-start-solo").addEventListener("click", startSoloGame);
+      $("btn-create-room").addEventListener("click", createMultiRoom);
+      $("btn-join-room").addEventListener("click", joinMultiRoom);
+      $("btn-host-start-game").addEventListener("click", startMultiGameOnHost);
+
+      $("btn-leave-room").addEventListener("click", () => {
+        if (!isHost && currentRoomCode) sendToHost({ type: "LEAVE_ROOM" });
+        cleanupNetwork();
+        gameMode = null;
+        multiState = null;
+        setConnectionStatus("Sẵn sàng", true);
+        switchView("view-lobby");
+      });
+
+      $("btn-copy-room").addEventListener("click", () => {
+        const baseUrl = window.location.href.split("?")[0];
+        const inviteUrl = `${baseUrl}?room=${currentRoomCode}`;
+        const inviteText = `Mời bạn vào phòng Nối Từ Tiếng Việt Ca A! Mã phòng: ${currentRoomCode} — Link vào ngay: ${inviteUrl}`;
+        const ta = document.createElement("textarea");
+        ta.value = inviteText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        ta.remove();
+        showToast(`Đã copy mã phòng ${currentRoomCode} & link mời!`, "success");
+      });
+
+      // Gameplay Controls
+      $("word-submit-form").addEventListener("submit", handleWordSubmit);
+      $("btn-next-word").addEventListener("click", handleSkipToNextWord);
+      $("btn-use-hint").addEventListener("click", useHint);
+      $("btn-pass-turn").addEventListener("click", handlePassTurn);
+
+      $("btn-quit-game").addEventListener("click", () => {
+        if (soloState?.timerId) clearInterval(soloState.timerId);
+        if (soloState?.botTimeoutId) clearTimeout(soloState.botTimeoutId);
+        if (gameMode === "multi") {
+          if (!isHost) sendToHost({ type: "LEAVE_ROOM" });
+          cleanupNetwork();
+        }
+        gameMode = null;
+        soloState = null;
+        multiState = null;
+        setConnectionStatus("Sẵn sàng", true);
+        switchView("view-lobby");
+      });
+
+      $("btn-play-again").addEventListener("click", () => {
+        if (gameMode === "solo") {
+          startSoloGame();
+        } else if (gameMode === "multi" && isHost) {
+          startMultiGameOnHost();
+        } else {
+          switchView("view-room-lobby");
+        }
+      });
+
+      $("btn-back-lobby").addEventListener("click", () => {
+        cleanupNetwork();
+        gameMode = null;
+        soloState = null;
+        multiState = null;
+        setConnectionStatus("Sẵn sàng", true);
+        switchView("view-lobby");
+      });
+
+      // AI Settings Modal
+      $("btn-open-ai").addEventListener("click", () => {
+        $("input-gemini-key").value = getGeminiApiKey();
+        $("ai-test-result").classList.add("hidden");
+        $("modal-ai").classList.remove("hidden");
+      });
+      $("btn-close-ai").addEventListener("click", () => $("modal-ai").classList.add("hidden"));
+
+      $("btn-toggle-key-vis").addEventListener("click", () => {
+        const inp = $("input-gemini-key");
+        const isPass = inp.type === "password";
+        inp.type = isPass ? "text" : "password";
+        $("btn-toggle-key-vis").textContent = isPass ? "Ẩn" : "Hiện";
+      });
+
+      $("btn-save-ai-key").addEventListener("click", () => {
+        const val = $("input-gemini-key").value.trim();
+        localStorage.setItem(GEMINI_KEY_STORAGE, val);
+        updateAiStatusUI();
+        showToast(val ? "Đã lưu API Key Gemini!" : "Đã xóa API Key.", "success");
+        $("modal-ai").classList.add("hidden");
+      });
+
+      $("btn-clear-ai-key").addEventListener("click", () => {
+        localStorage.removeItem(GEMINI_KEY_STORAGE);
+        $("input-gemini-key").value = "";
+        updateAiStatusUI();
+        $("ai-test-result").classList.add("hidden");
+        showToast("Đã xóa API Key.", "info");
+      });
+
+      $("btn-test-ai-key").addEventListener("click", async () => {
+        const key = $("input-gemini-key").value.trim();
+        const box = $("ai-test-result");
+        if (!key) {
+          box.className = "text-xs font-semibold p-2.5 rounded-xl bg-rose-50 text-rose-700";
+          box.textContent = "Vui lòng dán API Key trước khi kiểm tra!";
+          box.classList.remove("hidden");
+          return;
+        }
+        box.className = "text-xs font-semibold p-2.5 rounded-xl bg-sky-50 text-sky-700";
+        box.textContent = "⏳ Đang kiểm tra kết nối tới Gemini 3.5 Flash Lite...";
+        box.classList.remove("hidden");
+
+        try {
+          const res = await validateWordWithGemini("học tập", key);
+          if (res && res.valid) {
+            localStorage.setItem(GEMINI_KEY_STORAGE, key);
+            updateAiStatusUI();
+            box.className = "text-xs font-semibold p-2.5 rounded-xl bg-emerald-50 text-emerald-700";
+            box.textContent = "✅ Kết nối Gemini AI thành công! Đã tự động lưu Key.";
+          } else {
+            throw new Error("Phản hồi AI không hợp lệ.");
+          }
+        } catch (err) {
+          box.className = "text-xs font-semibold p-2.5 rounded-xl bg-rose-50 text-rose-700";
+          box.textContent = `❌ Lỗi: ${err.message}`;
+        }
+      });
+
+      // Dictionary Modal
+      $("btn-open-dict").addEventListener("click", () => {
+        renderDictSearchResults("");
+        $("modal-dict").classList.remove("hidden");
+        $("input-dict-search").focus();
+      });
+      $("btn-close-dict").addEventListener("click", () => $("modal-dict").classList.add("hidden"));
+      $("input-dict-search").addEventListener("input", (e) => renderDictSearchResults(e.target.value));
+    };
+  </script>
+</body>
+</html>
